@@ -30,6 +30,7 @@ interface PollItem {
   description?: string;
   endDate?: string | null;
   totalVotes: number;
+  selectedOptionId?: string | null;
   options: PollOption[];
 }
 
@@ -56,6 +57,10 @@ const normalizePoll = (raw: any): PollItem => {
     description: raw.description || '',
     endDate: raw.endDate || null,
     totalVotes,
+    selectedOptionId:
+      raw?.selectedOptionId !== undefined && raw?.selectedOptionId !== null
+        ? String(raw.selectedOptionId)
+        : null,
     options,
   };
 };
@@ -173,7 +178,17 @@ export default function PollingSurvey({ navigation }: { navigation: any }) {
         ? data.data
         : [];
 
-      setPolls(rawItems.map(normalizePoll));
+      const normalizedPolls: PollItem[] = rawItems.map(normalizePoll);
+      setPolls(normalizedPolls);
+      setSelectedOptions(() => {
+        const next: Record<string, string> = {};
+        for (const poll of normalizedPolls) {
+          if (poll.selectedOptionId) {
+            next[poll.id] = poll.selectedOptionId;
+          }
+        }
+        return next;
+      });
     } catch (err: any) {
       setError(
         err?.response?.data?.message || 'Gagal memuat data polling & survey.'
@@ -226,6 +241,10 @@ export default function PollingSurvey({ navigation }: { navigation: any }) {
   };
 
   const handleVote = (poll: PollItem, optionId: string) => {
+    if (selectedOptions[poll.id] === optionId) {
+      return;
+    }
+
     if (isPollExpired(poll.endDate)) {
       Toast.show({
         type: 'info',
@@ -245,12 +264,15 @@ export default function PollingSurvey({ navigation }: { navigation: any }) {
           optionId: Number(optionId) || optionId,
         });
 
-        setSelectedOptions((prev) => ({ ...prev, [poll.id]: optionId }));
         if (response.data?.poll || response.data?.options) {
           const updated = normalizePoll(response.data.poll || response.data);
           setPolls((prev) =>
             prev.map((p) => (p.id === poll.id ? updated : p))
           );
+          setSelectedOptions((prev) => ({
+            ...prev,
+            [poll.id]: updated.selectedOptionId || optionId,
+          }));
         } else {
           applyLocalVote(poll.id, optionId);
         }
@@ -262,22 +284,12 @@ export default function PollingSurvey({ navigation }: { navigation: any }) {
           position: 'top',
         });
       } catch (err: any) {
-        if (err?.response?.status === 404) {
-          applyLocalVote(poll.id, optionId);
-          Toast.show({
-            type: 'success',
-            text1: 'Pilihan Disimpan',
-            text2: 'Terima kasih atas partisipasi Anda.',
-            position: 'top',
-          });
-        } else {
-          Toast.show({
-            type: 'error',
-            text1: 'Gagal Mengirim Suara',
-            text2: err?.response?.data?.message || 'Silakan coba lagi.',
-            position: 'top',
-          });
-        }
+        Toast.show({
+          type: 'error',
+          text1: 'Gagal Mengirim Suara',
+          text2: err?.response?.data?.message || 'Silakan coba lagi.',
+          position: 'top',
+        });
       } finally {
         setVotingPollId(null);
       }
