@@ -15,6 +15,7 @@ import ProductDetail from '../screens/mart/ProductDetail';
 import Media from '../screens/media/Media';
 import AboutUs from '../screens/about_us/AboutUs';
 import Profile from '../screens/profile/Profile';
+import EditProfile from '../screens/profile/EditProfile';
 import Notification from '../screens/notification/Notification';
 import NotificationDetail from '../screens/notification/NotificationDetail';
 import Event from '../screens/event/Event';
@@ -65,6 +66,7 @@ export type RootStackParamList = {
   Media: undefined;
   AboutUs: undefined;
   Profile: undefined;
+  EditProfile: undefined;
   Notification: undefined;
   NotificationDetail: { notificationId?: number; notification?: any; title?: string; content?: string };
   Event: undefined;
@@ -136,6 +138,7 @@ const AppNavigator = () => {
           <Stack.Screen name="Media" component={Media} />
           <Stack.Screen name="AboutUs" component={AboutUs} />
           <Stack.Screen name="Profile" component={Profile} />
+          <Stack.Screen name="EditProfile" component={EditProfile} />
           <Stack.Screen name="Notification" component={Notification} />
           <Stack.Screen name="NotificationDetail" component={NotificationDetail} />
           <Stack.Screen name="Event" component={Event} />

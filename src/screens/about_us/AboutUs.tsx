@@ -59,10 +59,10 @@ Dengan demikian, PBI berfungsi sebagai rumah stabilitas pemuda dan pemudi Indone
       'Pengembangan Kepemimpinan Muda',
     ],
     contact: {
-      email: 'info@pbi.com',
+      email: 'info@pbi.web.id',
       phone: '+62 21 1234 5678',
       address: 'Jl. Politik No. 08, Jakarta Pusat, Indonesia',
-      website: 'www.pbi.com',
+      website: 'www.pbi.web.id',
     },
   };
 

@@ -6,6 +6,7 @@ import normalize from 'react-native-normalize';
 import Icon from 'react-native-vector-icons/FontAwesome5';
 import { clearAuthData } from '../../services/storage';
 import { useAuth } from '../../hooks/useAuth';
+import { getAvatarUrl } from '../../utils/imageUrl';
 
 interface AkunProps {
   navigation: any;
@@ -22,7 +23,7 @@ export default function Akun({ navigation }: AkunProps) {
   const displayJoinDate = joinDateISO
     ? new Date(joinDateISO).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })
     : '-';
-  const avatarUri = undefined as string | undefined; // Placeholder if you later add avatar in profile
+  const avatarUri = isAuthenticated ? getAvatarUrl(user?.avatar) : undefined;
 
   return (
     <ScrollView
@@ -190,7 +191,7 @@ export default function Akun({ navigation }: AkunProps) {
                 borderRadius: normalize(25),
                 alignItems: 'center',
               }}
-              onPress={() => navigation.navigate('Profile')}
+              onPress={() => navigation.navigate('EditProfile')}
             >
               <Text
                 style={{

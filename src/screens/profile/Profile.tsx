@@ -5,9 +5,6 @@ import {
   TouchableOpacity,
   ScrollView,
   Image,
-  Alert,
-  Modal,
-  TextInput,
   RefreshControl,
 } from 'react-native';
 import { usePullToRefresh } from '../../hooks/usePullToRefresh';
@@ -19,6 +16,7 @@ import { useAuth } from '../../hooks/useAuth';
 import api from '../../services/api';
 import { updateUserData } from '../../services/storage';
 import { getKycStatus } from '../../utils/kyc';
+import { getAvatarUrl } from '../../utils/imageUrl';
 import { useIsFocused } from '@react-navigation/native';
 
 interface ProfileProps {
@@ -35,17 +33,10 @@ interface MenuItem {
 }
 
 export default function Profile({ navigation }: ProfileProps) {
-  const [isEditMode, setIsEditMode] = useState(false);
   const { isAuthenticated, user, refreshAuth } = useAuth();
   const isFocused = useIsFocused();
   const [loading, setLoading] = useState<boolean>(false);
   const [profile, setProfile] = useState<any>(null);
-  const [saving, setSaving] = useState<boolean>(false);
-  const [editPayload, setEditPayload] = useState<{ name: string; email: string; phone: string }>({
-    name: '',
-    email: '',
-    phone: '',
-  });
 
   const fetchProfile = useCallback(async (showLoader = true) => {
     if (!isAuthenticated || !user?.id) return;
@@ -56,6 +47,10 @@ export default function Profile({ navigation }: ProfileProps) {
       setProfile(fetchedProfile);
       if (fetchedProfile) {
         await updateUserData({
+          name: fetchedProfile.name,
+          email: fetchedProfile.email,
+          phone: fetchedProfile.phone,
+          avatar: fetchedProfile.avatar ?? null,
           kycStatus: fetchedProfile.kycStatus,
           isKycVerified: Boolean(fetchedProfile.isKycVerified),
           kycRejectionReason: fetchedProfile.kycRejectionReason || null,
@@ -86,21 +81,10 @@ export default function Profile({ navigation }: ProfileProps) {
     }
   }, [isFocused, fetchProfile]);
 
-  // Initialize edit form values when entering edit mode or when profile changes
-  useEffect(() => {
-    if (isEditMode) {
-      setEditPayload({
-        name: (profile?.name ?? '').toString(),
-        email: (profile?.email ?? '').toString(),
-        phone: (profile?.phone ?? '').toString(),
-      });
-    }
-  }, [isEditMode, profile]);
-
   // Default user profile data (will be overridden by API data if available)
   const baseUserProfile = {
     name: 'Admin User',
-    email: 'admin@pbi.com',
+    email: 'admin@pbi.web.id',
     phone: '+62 812 3456 7890',
     joinDate: 'Oktober 2024',
     location: 'Jakarta, Indonesia',
@@ -114,33 +98,13 @@ export default function Profile({ navigation }: ProfileProps) {
 
   const userProfile = {
     ...baseUserProfile,
-    name: profile?.name ?? baseUserProfile.name,
-    email: profile?.email ?? baseUserProfile.email,
-    phone: profile?.phone ?? baseUserProfile.phone,
+    name: profile?.name ?? user?.name ?? baseUserProfile.name,
+    email: profile?.email ?? user?.email ?? baseUserProfile.email,
+    phone: profile?.phone ?? user?.phone ?? baseUserProfile.phone,
+    avatar: getAvatarUrl(profile?.avatar ?? user?.avatar) || baseUserProfile.avatar,
     joinDate: profile?.createdAt
       ? new Date(profile.createdAt).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })
       : baseUserProfile.joinDate,
-  };
-
-  const onSaveProfile = async () => {
-    if (!user?.id) return;
-    // simple validation
-    if (!editPayload.name || !editPayload.email) {
-      Toast.show({ type: 'error', text1: 'Nama dan email wajib diisi', position: 'top' });
-      return;
-    }
-    try {
-      setSaving(true);
-      const res = await api.put(`/users/${user.id}`, editPayload);
-      const updated = res.data?.data || editPayload;
-      setProfile((prev: any) => ({ ...(prev || {}), ...updated }));
-      Toast.show({ type: 'success', text1: 'Profil diperbarui', position: 'top' });
-      setIsEditMode(false);
-    } catch (e: any) {
-      Toast.show({ type: 'error', text1: 'Gagal menyimpan', text2: 'Coba lagi nanti', position: 'top' });
-    } finally {
-      setSaving(false);
-    }
   };
 
   return (
@@ -194,7 +158,7 @@ export default function Profile({ navigation }: ProfileProps) {
         </Text>
 
         <TouchableOpacity
-          onPress={() => setIsEditMode(true)}
+          onPress={() => navigation.navigate('EditProfile')}
           style={{
             width: normalize(40),
             height: normalize(40),
@@ -482,129 +446,6 @@ export default function Profile({ navigation }: ProfileProps) {
           PBI - Profil Relawan
         </Text>
       </View>
-
-      {/* Edit Modal */}
-      <Modal visible={isEditMode} transparent animationType="fade" onRequestClose={() => setIsEditMode(false)}>
-        <View
-          style={{
-            flex: 1,
-            backgroundColor: 'rgba(0,0,0,0.4)',
-            justifyContent: 'center',
-            alignItems: 'center',
-            padding: normalize(20),
-          }}
-        >
-          <View
-            style={{
-              width: '100%',
-              backgroundColor: COLOR.WHITE,
-              borderRadius: normalize(16),
-              padding: normalize(20),
-            }}
-          >
-            <Text
-              style={{
-                fontSize: normalize(18),
-                fontWeight: 'bold',
-                color: COLOR.PRIMARY,
-                marginBottom: normalize(16),
-              }}
-            >
-              Edit Profil
-            </Text>
-
-            {/* Name */}
-            <Text style={{ fontSize: normalize(12), color: COLOR.DARK_GRAY, marginBottom: normalize(6) }}>Nama</Text>
-            <View
-              style={{
-                borderWidth: 1,
-                borderColor: '#E5E5E5',
-                borderRadius: normalize(10),
-                marginBottom: normalize(12),
-                paddingHorizontal: normalize(12),
-              }}
-            >
-              <TextInput
-                value={editPayload.name}
-                onChangeText={(v) => setEditPayload((p) => ({ ...p, name: v }))}
-                placeholder="Nama lengkap"
-                style={{ height: normalize(44), fontSize: normalize(14), color: COLOR.DARK_GRAY }}
-              />
-            </View>
-
-            {/* Email */}
-            <Text style={{ fontSize: normalize(12), color: COLOR.DARK_GRAY, marginBottom: normalize(6) }}>Email</Text>
-            <View
-              style={{
-                borderWidth: 1,
-                borderColor: '#E5E5E5',
-                borderRadius: normalize(10),
-                marginBottom: normalize(12),
-                paddingHorizontal: normalize(12),
-              }}
-            >
-              <TextInput
-                value={editPayload.email}
-                onChangeText={(v) => setEditPayload((p) => ({ ...p, email: v }))}
-                placeholder="Email"
-                keyboardType="email-address"
-                autoCapitalize="none"
-                style={{ height: normalize(44), fontSize: normalize(14), color: COLOR.DARK_GRAY }}
-              />
-            </View>
-
-            {/* Phone */}
-            <Text style={{ fontSize: normalize(12), color: COLOR.DARK_GRAY, marginBottom: normalize(6) }}>Nomor Telepon</Text>
-            <View
-              style={{
-                borderWidth: 1,
-                borderColor: '#E5E5E5',
-                borderRadius: normalize(10),
-                marginBottom: normalize(16),
-                paddingHorizontal: normalize(12),
-              }}
-            >
-              <TextInput
-                value={editPayload.phone}
-                onChangeText={(v) => setEditPayload((p) => ({ ...p, phone: v }))}
-                placeholder="Nomor telepon"
-                keyboardType="phone-pad"
-                style={{ height: normalize(44), fontSize: normalize(14), color: COLOR.DARK_GRAY }}
-              />
-            </View>
-
-            {/* Actions */}
-            <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
-              <TouchableOpacity
-                onPress={() => setIsEditMode(false)}
-                style={{
-                  paddingVertical: normalize(12),
-                  paddingHorizontal: normalize(16),
-                  borderRadius: normalize(10),
-                  backgroundColor: '#EAEAEA',
-                  marginRight: normalize(10),
-                }}
-              >
-                <Text style={{ color: COLOR.DARK_GRAY, fontWeight: '600' }}>Batal</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={onSaveProfile}
-                disabled={saving}
-                style={{
-                  paddingVertical: normalize(12),
-                  paddingHorizontal: normalize(16),
-                  borderRadius: normalize(10),
-                  backgroundColor: saving ? '#9AA6A6' : COLOR.PRIMARY,
-                }}
-              >
-                <Text style={{ color: COLOR.SECONDARY, fontWeight: '600' }}>
-                  {saving ? 'Menyimpan...' : 'Simpan'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
     </ScrollView>
   );
 }
