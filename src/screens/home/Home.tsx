@@ -10,6 +10,9 @@ import {
   RefreshControl,
   TextInput,
   Platform,
+  ActivityIndicator,
+  NativeSyntheticEvent,
+  NativeScrollEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLOR } from '../../utils/Color';
@@ -23,6 +26,7 @@ import api from '../../services/api';
 import { normalizeNewsImage } from '../../utils/imageUrl';
 import { updateUserData } from '../../services/storage';
 import { getKycStatus } from '../../utils/kyc';
+import { notificationService } from '../../services/notificationService';
 
 interface HomeProps {
   navigation: any;
@@ -32,6 +36,7 @@ export default function Home({ navigation }: HomeProps) {
   const [currentSlide, setCurrentSlide] = React.useState(0);
   const [refreshing, setRefreshing] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState('');
+  const [unreadNotificationCount, setUnreadNotificationCount] = React.useState(0);
   const { width } = Dimensions.get('window');
   const slideWidth = width - normalize(40); // Account for container margins
   const slideAnim = React.useRef(new Animated.Value(0)).current;
@@ -125,6 +130,11 @@ export default function Home({ navigation }: HomeProps) {
 
   const [news, setNews] = React.useState<any[]>([]);
   const [isNewsLoading, setIsNewsLoading] = React.useState(true);
+  const [newsPage, setNewsPage] = React.useState(1);
+  const [hasMoreNews, setHasMoreNews] = React.useState(true);
+  const [isLoadingMoreNews, setIsLoadingMoreNews] = React.useState(false);
+  const isLoadingMoreNewsRef = React.useRef(false);
+  const NEWS_PAGE_SIZE = 5;
 
   const syncKycStatus = React.useCallback(async () => {
     if (!isAuthenticated) return;
@@ -154,37 +164,88 @@ export default function Home({ navigation }: HomeProps) {
     }
   }, [isAuthenticated, user?.kycStatus, user?.isKycVerified, user?.kycRejectionReason, refreshAuth]);
 
+  const fetchLatestNews = React.useCallback(async (targetPage = 1, append = false) => {
+    if (append) {
+      if (isLoadingMoreNewsRef.current) return;
+      isLoadingMoreNewsRef.current = true;
+      setIsLoadingMoreNews(true);
+    } else {
+      setIsNewsLoading(true);
+    }
+
+    try {
+      const response = await api.get('/news', {
+        params: {
+          limit: NEWS_PAGE_SIZE,
+          page: targetPage,
+          status: 'Published'
+        }
+      });
+
+      const rawItems = Array.isArray(response.data?.items)
+        ? response.data.items.map(normalizeNewsImage)
+        : [];
+      const totalPages = Number(response.data?.totalPages);
+      const totalItems = Number(response.data?.totalItems);
+      const apiHasMore = response.data?.hasMore;
+
+      let nextCount = rawItems.length;
+      setNews(prev => {
+        if (!append) {
+          nextCount = rawItems.length;
+          return rawItems;
+        }
+        const existingIds = new Set(prev.map(item => item.id));
+        const uniqueNew = rawItems.filter((item: any) => !existingIds.has(item.id));
+        const merged = [...prev, ...uniqueNew];
+        nextCount = merged.length;
+        return merged;
+      });
+
+      setNewsPage(targetPage);
+
+      const reachedEnd =
+        rawItems.length === 0 ||
+        rawItems.length < NEWS_PAGE_SIZE ||
+        apiHasMore === false ||
+        (!Number.isNaN(totalPages) && totalPages > 0 && targetPage >= totalPages) ||
+        (!Number.isNaN(totalItems) && totalItems >= 0 && nextCount >= totalItems);
+
+      setHasMoreNews(!reachedEnd);
+    } catch (error) {
+      console.error('Error fetching latest news:', error);
+    } finally {
+      if (append) {
+        setIsLoadingMoreNews(false);
+        isLoadingMoreNewsRef.current = false;
+      } else {
+        setIsNewsLoading(false);
+      }
+    }
+  }, []);
+
   React.useEffect(() => {
     if (isFocused) {
       if (news.length === 0) {
-        fetchLatestNews();
+        fetchLatestNews(1, false);
       }
       if (isAuthenticated) {
         syncKycStatus();
       }
     }
-  }, [isFocused, news.length, isAuthenticated, syncKycStatus]);
+  }, [isFocused, news.length, isAuthenticated, syncKycStatus, fetchLatestNews]);
 
-  const fetchLatestNews = async () => {
-    setIsNewsLoading(true);
-    try {
-      const response = await api.get('/news', {
-        params: {
-          limit: 3,
-          page: 1,
-          status: 'Published'
-        }
-      });
-
-      if (response.data && response.data.items) {
-        setNews(response.data.items.map(normalizeNewsImage));
-      }
-    } catch (error) {
-      console.error('Error fetching latest news:', error);
-    } finally {
-      setIsNewsLoading(false);
+  const handleHomeScroll = React.useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (!hasMoreNews || isNewsLoading || isLoadingMoreNewsRef.current) {
+      return;
     }
-  };
+
+    const { layoutMeasurement, contentOffset, contentSize } = event.nativeEvent;
+    const isNearBottom = layoutMeasurement.height + contentOffset.y >= contentSize.height - 160;
+    if (isNearBottom) {
+      fetchLatestNews(newsPage + 1, true);
+    }
+  }, [fetchLatestNews, hasMoreNews, isNewsLoading, newsPage]);
 
   // Auto-advance carousel
   React.useEffect(() => {
@@ -239,10 +300,33 @@ export default function Home({ navigation }: HomeProps) {
   };
 
 
+  const fetchUnreadNotifications = React.useCallback(async () => {
+    if (!isAuthenticated) {
+      setUnreadNotificationCount(0);
+      return;
+    }
+    try {
+      const count = await notificationService.getUnreadCount();
+      setUnreadNotificationCount(count);
+    } catch {
+      // Ignore background count errors
+    }
+  }, [isAuthenticated]);
+
+  React.useEffect(() => {
+    if (isFocused) {
+      fetchUnreadNotifications();
+    }
+  }, [isFocused, fetchUnreadNotifications]);
+
   const onRefresh = React.useCallback(async () => {
     setRefreshing(true);
 
-    await Promise.all([fetchLatestNews(), syncKycStatus()]);
+    await Promise.all([
+      fetchLatestNews(1, false),
+      syncKycStatus(),
+      fetchUnreadNotifications(),
+    ]);
 
     // Reset carousel to first slide
     setCurrentSlide(0);
@@ -257,7 +341,7 @@ export default function Home({ navigation }: HomeProps) {
     });
 
     setRefreshing(false);
-  }, [slideAnim, syncKycStatus]);
+  }, [fetchLatestNews, slideAnim, syncKycStatus]);
 
   // Get user name from auth or use guest
   const displayName = isAuthenticated && user ? user.name : 'Tamu';
@@ -394,23 +478,75 @@ export default function Home({ navigation }: HomeProps) {
             )}
           </View>
 
-          {/* Right - User Icon */}
-          <TouchableOpacity
-            onPress={handleProfilePress}
-            style={{
-              width: normalize(50),
-              height: normalize(50),
-              borderRadius: normalize(50),
-              backgroundColor: COLOR.PRIMARY,
-              justifyContent: 'center',
-              alignItems: 'center',
-            }}
-          >
-            <Image
-              source={require('../../assets/images/logo2.png')}
-              style={{ width: normalize(70), height: normalize(70) }}
-            />
-          </TouchableOpacity>
+          {/* Right - Notification & User Icons */}
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <TouchableOpacity
+              onPress={() =>
+                handleProtectedFeature('Notifikasi', () =>
+                  navigation.navigate('Notification'),
+                )
+              }
+              style={{
+                width: normalize(46),
+                height: normalize(46),
+                borderRadius: normalize(23),
+                backgroundColor: COLOR.WHITE,
+                justifyContent: 'center',
+                alignItems: 'center',
+                marginRight: normalize(10),
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.1,
+                shadowRadius: 3.84,
+                elevation: 5,
+              }}
+            >
+              <Icon name="bell" size={normalize(18)} color={COLOR.PRIMARY} solid />
+              {unreadNotificationCount > 0 && (
+                <View
+                  style={{
+                    position: 'absolute',
+                    top: normalize(4),
+                    right: normalize(4),
+                    minWidth: normalize(18),
+                    height: normalize(18),
+                    borderRadius: normalize(9),
+                    backgroundColor: COLOR.DANGER,
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    paddingHorizontal: normalize(4),
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: COLOR.WHITE,
+                      fontSize: normalize(10),
+                      fontWeight: 'bold',
+                    }}
+                  >
+                    {unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}
+                  </Text>
+                </View>
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={handleProfilePress}
+              style={{
+                width: normalize(50),
+                height: normalize(50),
+                borderRadius: normalize(50),
+                backgroundColor: COLOR.PRIMARY,
+                justifyContent: 'center',
+                alignItems: 'center',
+              }}
+            >
+              <Image
+                source={require('../../assets/images/logo2.png')}
+                style={{ width: normalize(70), height: normalize(70) }}
+              />
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
 
@@ -426,6 +562,8 @@ export default function Home({ navigation }: HomeProps) {
           paddingBottom: normalize(70) + getBottomPadding() + normalize(20), // Account for bottom tabs + safe area
         }}
         showsVerticalScrollIndicator={false}
+        onScroll={handleHomeScroll}
+        scrollEventThrottle={16}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -1180,6 +1318,21 @@ export default function Home({ navigation }: HomeProps) {
                 </View>
               </TouchableOpacity>
             ))
+          )}
+          {isLoadingMoreNews && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: normalize(12) }}>
+              <ActivityIndicator size="small" color={COLOR.PRIMARY} />
+              <Text style={{ marginLeft: normalize(8), color: COLOR.GRAY, fontSize: normalize(12) }}>
+                Memuat berita lainnya...
+              </Text>
+            </View>
+          )}
+          {!isNewsLoading && !hasMoreNews && news.length > 0 && (
+            <View style={{ alignItems: 'center', paddingVertical: normalize(8) }}>
+              <Text style={{ color: COLOR.GRAY, fontSize: normalize(12) }}>
+                Semua berita telah ditampilkan
+              </Text>
+            </View>
           )}
         </View>
       </ScrollView>

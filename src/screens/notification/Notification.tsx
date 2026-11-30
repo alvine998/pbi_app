@@ -1,130 +1,107 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
   TouchableOpacity,
   ScrollView,
-  FlatList, RefreshControl } from 'react-native';
-import { usePullToRefresh } from '../../hooks/usePullToRefresh';
+  FlatList,
+  RefreshControl,
+  ActivityIndicator,
+} from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { COLOR } from '../../utils/Color';
 import normalize from 'react-native-normalize';
 import Icon from 'react-native-vector-icons/FontAwesome5';
 import Toast from 'react-native-toast-message';
+import {
+  notificationService,
+  formatRelativeTime,
+  type NotificationItem,
+} from '../../services/notificationService';
 
 interface NotificationProps {
   navigation: any;
 }
 
-interface NotificationItem {
-  id: number;
-  title: string;
-  message: string;
-  time: string;
-  type: 'info' | 'success' | 'warning' | 'error';
-  read: boolean;
-  category: string;
-}
+const PAGE_SIZE = 10;
 
 export default function Notification({ navigation }: NotificationProps) {
-  const { refreshing, onRefresh } = usePullToRefresh();
-  const [displayLimit, setDisplayLimit] = useState(5);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [totalItems, setTotalItems] = useState(0);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
-  // Sample notification data
-  const allNotifications: NotificationItem[] = [
-    {
-      id: 1,
-      title: 'Kampanye Baru Dimulai',
-      message: 'Aksi sosialisasi Asta Cita telah dimulai di wilayah Jakarta. Bergabunglah dalam kegiatan ini untuk mendukung visi Presiden Prabowo.',
-      time: '2 jam yang lalu',
-      type: 'info',
-      read: false,
-      category: 'Kampanye',
+  const fetchNotifications = useCallback(
+    async (targetPage: number = 1, append: boolean = false) => {
+      try {
+        const res = await notificationService.list({
+          page: targetPage,
+          limit: PAGE_SIZE,
+        });
+        const items = res.items || [];
+        setNotifications((prev) => (append ? [...prev, ...items] : items));
+        setUnreadCount(res.unreadCount ?? 0);
+        setTotalItems(res.totalItems ?? items.length);
+        setTotalPages(Math.max(1, res.totalPages ?? 1));
+        setPage(targetPage);
+      } catch (error) {
+        console.error('Error fetching notifications:', error);
+        Toast.show({
+          type: 'error',
+          text1: 'Gagal Memuat Notifikasi',
+          text2: 'Periksa koneksi internet Anda dan coba lagi',
+          position: 'top',
+        });
+      } finally {
+        setLoading(false);
+        setLoadingMore(false);
+        setRefreshing(false);
+      }
     },
-    {
-      id: 2,
-      title: 'Pencapaian Baru!',
-      message: 'Selamat! Anda telah mencapai 150 jam kegiatan relawan. Teruskan kontribusi Anda untuk Indonesia yang lebih baik.',
-      time: '5 jam yang lalu',
-      type: 'success',
-      read: false,
-      category: 'Pencapaian',
-    },
-    {
-      id: 3,
-      title: 'Undangan Rapat Koordinasi',
-      message: 'Rapat koordinasi PBI akan dilaksanakan hari Minggu pukul 10:00 WIB di kantor pusat. Kehadiran wajib.',
-      time: '1 hari yang lalu',
-      type: 'warning',
-      read: true,
-      category: 'Rapat',
-    },
-    {
-      id: 4,
-      title: 'Update Program Sosialisasi',
-      message: 'Program sosialisasi Asta Cita telah diperluas ke 10 kota besar di Indonesia. Lihat jadwal lengkap di aplikasi.',
-      time: '2 hari yang lalu',
-      type: 'info',
-      read: true,
-      category: 'Program',
-    },
-    {
-      id: 5,
-      title: 'Badge Relawan Aktif',
-      message: 'Anda telah menerima badge "Relawan Aktif" atas kontribusi luar biasa dalam kegiatan kampanye.',
-      time: '3 hari yang lalu',
-      type: 'success',
-      read: true,
-      category: 'Penghargaan',
-    },
-    {
-      id: 6,
-      title: 'Penting: Perubahan Jadwal',
-      message: 'Kegiatan door-to-door campaign di wilayah Surabaya diundur hingga minggu depan karena cuaca buruk.',
-      time: '4 hari yang lalu',
-      type: 'warning',
-      read: true,
-      category: 'Jadwal',
-    },
-    {
-      id: 7,
-      title: 'Kontribusi Anda Berarti',
-      message: 'Terima kasih atas partisipasi Anda dalam kampanye digital. Kontribusi Anda telah menjangkau 1,200 orang.',
-      time: '5 hari yang lalu',
-      type: 'success',
-      read: true,
-      category: 'Kontribusi',
-    },
-    {
-      id: 8,
-      title: 'Pembaruan Sistem',
-      message: 'Aplikasi PBI telah diperbarui dengan fitur baru untuk memudahkan koordinasi antar relawan.',
-      time: '1 minggu yang lalu',
-      type: 'info',
-      read: true,
-      category: 'Sistem',
-    },
-    {
-      id: 9,
-      title: 'Target Kampanye Tercapai',
-      message: 'Selamat! Target sosialisasi di wilayah Anda telah tercapai 100%. Teruskan kerja keras Anda!',
-      time: '1 minggu yang lalu',
-      type: 'success',
-      read: true,
-      category: 'Target',
-    },
-    {
-      id: 10,
-      title: 'Evaluasi Kegiatan',
-      message: 'Laporan evaluasi kegiatan bulan September telah tersedia. Silakan akses melalui menu laporan.',
-      time: '2 minggu yang lalu',
-      type: 'info',
-      read: true,
-      category: 'Evaluasi',
-    },
-  ];
+    [],
+  );
 
-  const displayedNotifications = allNotifications.slice(0, displayLimit);
-  const hasMoreNotifications = allNotifications.length > displayLimit;
+  useFocusEffect(
+    useCallback(() => {
+      fetchNotifications(1, false);
+    }, [fetchNotifications]),
+  );
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    fetchNotifications(1, false);
+  }, [fetchNotifications]);
+
+  const handleLoadMore = () => {
+    if (loadingMore || page >= totalPages) return;
+    setLoadingMore(true);
+    fetchNotifications(page + 1, true);
+  };
+
+  const handleMarkAllRead = async () => {
+    try {
+      await notificationService.markAllAsRead();
+      setNotifications((prev) => prev.map((n) => ({ ...n, status: 'Read' })));
+      setUnreadCount(0);
+      Toast.show({
+        type: 'success',
+        text1: 'Semua Ditandai Dibaca',
+        text2: 'Semua notifikasi telah ditandai sebagai dibaca',
+        position: 'top',
+      });
+    } catch {
+      Toast.show({
+        type: 'error',
+        text1: 'Gagal',
+        text2: 'Tidak dapat menandai notifikasi sebagai dibaca',
+        position: 'top',
+      });
+    }
+  };
 
   const getNotificationIcon = (type: string) => {
     switch (type) {
@@ -152,131 +129,161 @@ export default function Notification({ navigation }: NotificationProps) {
     }
   };
 
-  const renderNotification = ({ item }: { item: NotificationItem }) => (
-    <TouchableOpacity
-      style={{
-        backgroundColor: item.read ? COLOR.WHITE : '#E3F2FD',
-        borderRadius: normalize(15),
-        marginBottom: normalize(12),
-        overflow: 'hidden',
-        borderLeftWidth: normalize(4),
-        borderLeftColor: getNotificationColor(item.type),
-        elevation: 2,
-        shadowColor: '#000',
-        shadowOffset: {
-          width: 0,
-          height: 1,
-        },
-        shadowOpacity: 0.1,
-        shadowRadius: 2,
-      }}
-      onPress={() => navigation.navigate('NotificationDetail', { notification: item })}
-      activeOpacity={0.9}
-    >
-      <View
+  const renderNotification = ({ item }: { item: NotificationItem }) => {
+    const isRead = item.status === 'Read';
+    const notifType = item.type || 'info';
+    const category = item.category || 'Sistem';
+
+    return (
+      <TouchableOpacity
         style={{
-          flexDirection: 'row',
-          alignItems: 'flex-start',
-          padding: normalize(15),
+          backgroundColor: isRead ? COLOR.WHITE : '#E3F2FD',
+          borderRadius: normalize(15),
+          marginBottom: normalize(12),
+          overflow: 'hidden',
+          borderLeftWidth: normalize(4),
+          borderLeftColor: getNotificationColor(notifType),
+          elevation: 2,
+          shadowColor: '#000',
+          shadowOffset: {
+            width: 0,
+            height: 1,
+          },
+          shadowOpacity: 0.1,
+          shadowRadius: 2,
         }}
+        onPress={() =>
+          navigation.navigate('NotificationDetail', {
+            notificationId: item.id,
+            notification: item,
+          })
+        }
+        activeOpacity={0.9}
       >
-        {/* Icon */}
         <View
           style={{
-            width: normalize(40),
-            height: normalize(40),
-            borderRadius: normalize(20),
-            backgroundColor: getNotificationColor(item.type),
-            justifyContent: 'center',
-            alignItems: 'center',
-            marginRight: normalize(12),
+            flexDirection: 'row',
+            alignItems: 'flex-start',
+            padding: normalize(15),
           }}
         >
-          <Icon
-            name={getNotificationIcon(item.type)}
-            size={normalize(16)}
-            color={COLOR.WHITE}
-            solid
-          />
-        </View>
+          {/* Icon */}
+          <View
+            style={{
+              width: normalize(40),
+              height: normalize(40),
+              borderRadius: normalize(20),
+              backgroundColor: getNotificationColor(notifType),
+              justifyContent: 'center',
+              alignItems: 'center',
+              marginRight: normalize(12),
+            }}
+          >
+            <Icon
+              name={getNotificationIcon(notifType)}
+              size={normalize(16)}
+              color={COLOR.WHITE}
+              solid
+            />
+          </View>
 
-        {/* Content */}
-        <View style={{ flex: 1 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: normalize(4) }}>
-            <Text
+          {/* Content */}
+          <View style={{ flex: 1 }}>
+            <View
               style={{
-                fontSize: normalize(14),
-                fontWeight: item.read ? 'normal' : 'bold',
-                color: COLOR.PRIMARY,
-                flex: 1,
-                marginRight: normalize(8),
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'flex-start',
+                marginBottom: normalize(4),
               }}
             >
-              {item.title}
-            </Text>
-            {!item.read && (
-              <View
-                style={{
-                  width: normalize(8),
-                  height: normalize(8),
-                  borderRadius: normalize(4),
-                  backgroundColor: getNotificationColor(item.type),
-                }}
-              />
-            )}
-          </View>
-
-          <Text
-            style={{
-              fontSize: normalize(12),
-              color: COLOR.GRAY,
-              lineHeight: normalize(16),
-              marginBottom: normalize(6),
-            }}
-            numberOfLines={2}
-          >
-            {item.message}
-          </Text>
-
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Icon name="clock" size={normalize(10)} color={COLOR.GRAY} solid />
               <Text
                 style={{
-                  fontSize: normalize(10),
-                  color: COLOR.GRAY,
-                  marginLeft: normalize(4),
+                  fontSize: normalize(14),
+                  fontWeight: isRead ? 'normal' : 'bold',
+                  color: COLOR.PRIMARY,
+                  flex: 1,
+                  marginRight: normalize(8),
                 }}
               >
-                {item.time}
+                {item.title}
               </Text>
+              {!isRead && (
+                <View
+                  style={{
+                    width: normalize(8),
+                    height: normalize(8),
+                    borderRadius: normalize(4),
+                    backgroundColor: getNotificationColor(notifType),
+                  }}
+                />
+              )}
             </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Icon name="tag" size={normalize(10)} color={COLOR.GRAY} solid />
-              <Text
-                style={{
-                  fontSize: normalize(10),
-                  color: COLOR.GRAY,
-                  marginLeft: normalize(4),
-                }}
-              >
-                {item.category}
-              </Text>
+
+            <Text
+              style={{
+                fontSize: normalize(12),
+                color: COLOR.GRAY,
+                lineHeight: normalize(16),
+                marginBottom: normalize(6),
+              }}
+              numberOfLines={2}
+            >
+              {item.message}
+            </Text>
+
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Icon name="clock" size={normalize(10)} color={COLOR.GRAY} solid />
+                <Text
+                  style={{
+                    fontSize: normalize(10),
+                    color: COLOR.GRAY,
+                    marginLeft: normalize(4),
+                  }}
+                >
+                  {formatRelativeTime(item.createdAt)}
+                </Text>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Icon name="tag" size={normalize(10)} color={COLOR.GRAY} solid />
+                <Text
+                  style={{
+                    fontSize: normalize(10),
+                    color: COLOR.GRAY,
+                    marginLeft: normalize(4),
+                  }}
+                >
+                  {category}
+                </Text>
+              </View>
             </View>
           </View>
         </View>
-      </View>
-    </TouchableOpacity>
-  );
-
-  const handleLoadMore = () => {
-    setDisplayLimit(prev => prev + 5);
+      </TouchableOpacity>
+    );
   };
 
-  const unreadCount = allNotifications.filter(n => !n.read).length;
+  const hasMoreNotifications = page < totalPages;
+  const remainingCount = Math.max(0, totalItems - notifications.length);
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: '#F8F9FA' }}>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: '#F8F9FA' }}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+          colors={[COLOR.PRIMARY]}
+        />
+      }
+    >
       {/* Header */}
       <View
         style={{
@@ -344,7 +351,7 @@ export default function Notification({ navigation }: NotificationProps) {
         </View>
 
         <TouchableOpacity
-          onPress={() => navigation.openDrawer()}
+          onPress={() => navigation.navigate('NotificationSettings')}
           style={{
             width: normalize(40),
             height: normalize(40),
@@ -355,7 +362,7 @@ export default function Notification({ navigation }: NotificationProps) {
           }}
         >
           <Icon
-            name="bars"
+            name="cog"
             size={normalize(16)}
             color={COLOR.SECONDARY}
             solid
@@ -383,8 +390,14 @@ export default function Notification({ navigation }: NotificationProps) {
           shadowRadius: 2,
         }}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Icon name="bell" size={normalize(20)} color={COLOR.PRIMARY} solid style={{ marginRight: normalize(10) }} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+          <Icon
+            name="bell"
+            size={normalize(20)}
+            color={COLOR.PRIMARY}
+            solid
+            style={{ marginRight: normalize(10) }}
+          />
           <View>
             <Text
               style={{
@@ -401,7 +414,7 @@ export default function Notification({ navigation }: NotificationProps) {
                 color: COLOR.GRAY,
               }}
             >
-              {allNotifications.length} notifikasi • {unreadCount} belum dibaca
+              {totalItems} notifikasi • {unreadCount} belum dibaca
             </Text>
           </View>
         </View>
@@ -412,15 +425,7 @@ export default function Notification({ navigation }: NotificationProps) {
             backgroundColor: COLOR.PRIMARY,
             borderRadius: normalize(15),
           }}
-          onPress={() => {
-            // Mark all as read functionality
-            Toast.show({
-              type: 'success',
-              text1: 'Semua Ditandai Dibaca',
-              text2: 'Semua notifikasi telah ditandai sebagai dibaca',
-              position: 'top',
-            });
-          }}
+          onPress={handleMarkAllRead}
         >
           <Text
             style={{
@@ -436,44 +441,49 @@ export default function Notification({ navigation }: NotificationProps) {
 
       {/* Notifications List */}
       <View style={{ paddingHorizontal: normalize(20) }}>
-        <FlatList
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR.PRIMARY]} />}
-          data={displayedNotifications}
-          renderItem={renderNotification}
-          keyExtractor={(item) => item.id.toString()}
-          scrollEnabled={false}
-          ListEmptyComponent={
-            <View
-              style={{
-                alignItems: 'center',
-                justifyContent: 'center',
-                paddingVertical: normalize(50),
-              }}
-            >
-              <Icon name="bell-slash" size={normalize(50)} color={COLOR.GRAY} solid />
-              <Text
+        {loading ? (
+          <View style={{ paddingVertical: normalize(40), alignItems: 'center' }}>
+            <ActivityIndicator size="large" color={COLOR.PRIMARY} />
+          </View>
+        ) : (
+          <FlatList
+            data={notifications}
+            renderItem={renderNotification}
+            keyExtractor={(item) => item.id.toString()}
+            scrollEnabled={false}
+            ListEmptyComponent={
+              <View
                 style={{
-                  fontSize: normalize(16),
-                  color: COLOR.GRAY,
-                  marginTop: normalize(15),
-                  textAlign: 'center',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  paddingVertical: normalize(50),
                 }}
               >
-                Belum ada notifikasi
-              </Text>
-              <Text
-                style={{
-                  fontSize: normalize(12),
-                  color: COLOR.GRAY,
-                  textAlign: 'center',
-                  marginTop: normalize(5),
-                }}
-              >
-                Notifikasi akan muncul di sini ketika ada update
-              </Text>
-            </View>
-          }
-        />
+                <Icon name="bell-slash" size={normalize(50)} color={COLOR.GRAY} solid />
+                <Text
+                  style={{
+                    fontSize: normalize(16),
+                    color: COLOR.GRAY,
+                    marginTop: normalize(15),
+                    textAlign: 'center',
+                  }}
+                >
+                  Belum ada notifikasi
+                </Text>
+                <Text
+                  style={{
+                    fontSize: normalize(12),
+                    color: COLOR.GRAY,
+                    textAlign: 'center',
+                    marginTop: normalize(5),
+                  }}
+                >
+                  Notifikasi akan muncul di sini ketika ada update
+                </Text>
+              </View>
+            }
+          />
+        )}
 
         {/* Load More Button */}
         {hasMoreNotifications && (
@@ -487,19 +497,30 @@ export default function Notification({ navigation }: NotificationProps) {
               marginBottom: normalize(20),
             }}
             onPress={handleLoadMore}
+            disabled={loadingMore}
           >
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Icon name="chevron-down" size={normalize(16)} color={COLOR.SECONDARY} solid style={{ marginRight: normalize(8) }} />
-              <Text
-                style={{
-                  fontSize: normalize(14),
-                  fontWeight: 'bold',
-                  color: COLOR.SECONDARY,
-                }}
-              >
-                Lihat Lainnya ({allNotifications.length - displayLimit} tersisa)
-              </Text>
-            </View>
+            {loadingMore ? (
+              <ActivityIndicator size="small" color={COLOR.SECONDARY} />
+            ) : (
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Icon
+                  name="chevron-down"
+                  size={normalize(16)}
+                  color={COLOR.SECONDARY}
+                  solid
+                  style={{ marginRight: normalize(8) }}
+                />
+                <Text
+                  style={{
+                    fontSize: normalize(14),
+                    fontWeight: 'bold',
+                    color: COLOR.SECONDARY,
+                  }}
+                >
+                  Lihat Lainnya ({remainingCount} tersisa)
+                </Text>
+              </View>
+            )}
           </TouchableOpacity>
         )}
       </View>

@@ -141,7 +141,7 @@ export default function Bantuan({ navigation }: { navigation: any }) {
 
                     {/* Footer Info */}
                     <View style={styles.footerInfo}>
-                        <Text style={styles.versionText}>PBI App v1.0.6</Text>
+                        <Text style={styles.versionText}>PBI App v1.3.0</Text>
                         <TouchableOpacity onPress={() => Linking.openURL('https://pbi.web.id/child-safety-standards')}>
                             <Text style={styles.linkText}>Syarat & Ketentuan</Text>
                         </TouchableOpacity>

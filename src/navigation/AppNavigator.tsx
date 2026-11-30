@@ -66,7 +66,7 @@ export type RootStackParamList = {
   AboutUs: undefined;
   Profile: undefined;
   Notification: undefined;
-  NotificationDetail: { notificationId?: number; title?: string; content?: string };
+  NotificationDetail: { notificationId?: number; notification?: any; title?: string; content?: string };
   Event: undefined;
   PPOB: undefined;
   Pulsa: undefined;

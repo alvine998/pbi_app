@@ -18,6 +18,7 @@ import { ActivityIndicator } from 'react-native';
 import { normalizeNewsImage } from '../../utils/imageUrl';
 
 const NEWS_CATEGORIES = ['Semua', 'Update', 'Keamanan', 'Kegiatan', 'Tips'];
+const NEWS_PAGE_SIZE = 5;
 
 const newsData = [
     {
@@ -71,42 +72,109 @@ export default function NewsList({ navigation }: { navigation: any }) {
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedCategory, setSelectedCategory] = useState('Semua');
     const [news, setNews] = useState<any[]>([]);
+    const [page, setPage] = useState(1);
+    const [hasMore, setHasMore] = useState(true);
     const [isLoading, setIsLoading] = useState(true);
     const [isRefreshing, setIsRefreshing] = useState(false);
+    const [isLoadingMore, setIsLoadingMore] = useState(false);
+    const isLoadingMoreRef = React.useRef(false);
+    const requestIdRef = React.useRef(0);
 
-    const fetchNews = async (refresh = false) => {
-        if (refresh) setIsRefreshing(true);
-        else setIsLoading(true);
+    const fetchNews = React.useCallback(async (
+        targetPage = 1,
+        { refresh = false, append = false }: { refresh?: boolean; append?: boolean } = {}
+    ) => {
+        if (append) {
+            if (isLoadingMoreRef.current) return;
+            isLoadingMoreRef.current = true;
+            setIsLoadingMore(true);
+        } else if (refresh) {
+            setIsRefreshing(true);
+        } else {
+            setIsLoading(true);
+        }
+
+        const currentRequestId = ++requestIdRef.current;
 
         try {
-            const response = await api.get('/news', {
-                params: {
-                    limit: 20,
-                    page: 1,
-                    status: 'Published'
+            const params: Record<string, any> = {
+                limit: NEWS_PAGE_SIZE,
+                page: targetPage,
+                status: 'Published',
+            };
+            const trimmedSearch = searchQuery.trim();
+            if (trimmedSearch) {
+                params.search = trimmedSearch;
+            }
+            if (selectedCategory !== 'Semua') {
+                params.category = selectedCategory;
+            }
+
+            const response = await api.get('/news', { params });
+            if (currentRequestId !== requestIdRef.current) return;
+
+            const rawItems = Array.isArray(response.data?.items)
+                ? response.data.items.map(normalizeNewsImage)
+                : [];
+            const totalPages = Number(response.data?.totalPages);
+            const totalItems = Number(response.data?.totalItems);
+            const apiHasMore = response.data?.hasMore;
+
+            let nextCount = rawItems.length;
+            setNews(prev => {
+                if (!append) {
+                    nextCount = rawItems.length;
+                    return rawItems;
                 }
+                const existingIds = new Set(prev.map(item => item.id));
+                const uniqueNew = rawItems.filter((item: any) => !existingIds.has(item.id));
+                const merged = [...prev, ...uniqueNew];
+                nextCount = merged.length;
+                return merged;
             });
 
-            if (response.data && response.data.items) {
-                setNews(response.data.items.map(normalizeNewsImage));
-            }
+            setPage(targetPage);
+
+            const reachedEnd =
+                rawItems.length === 0 ||
+                rawItems.length < NEWS_PAGE_SIZE ||
+                apiHasMore === false ||
+                (!Number.isNaN(totalPages) && totalPages > 0 && targetPage >= totalPages) ||
+                (!Number.isNaN(totalItems) && totalItems >= 0 && nextCount >= totalItems);
+
+            setHasMore(!reachedEnd);
         } catch (error) {
             console.error('Error fetching news:', error);
         } finally {
-            setIsLoading(false);
-            setIsRefreshing(false);
+            if (currentRequestId === requestIdRef.current) {
+                setIsLoading(false);
+                setIsRefreshing(false);
+                setIsLoadingMore(false);
+                isLoadingMoreRef.current = false;
+            } else if (append) {
+                setIsLoadingMore(false);
+                isLoadingMoreRef.current = false;
+            }
         }
-    };
+    }, [searchQuery, selectedCategory]);
 
     React.useEffect(() => {
-        fetchNews();
-    }, []);
+        const timer = setTimeout(() => {
+            setHasMore(true);
+            fetchNews(1, { refresh: false, append: false });
+        }, searchQuery.trim() ? 300 : 0);
 
-    const filteredNews = news.filter(item => {
-        const matchesSearch = item.title.toLowerCase().includes(searchQuery.toLowerCase());
-        const matchesCategory = selectedCategory === 'Semua' || item.category === selectedCategory;
-        return matchesSearch && matchesCategory;
-    });
+        return () => clearTimeout(timer);
+    }, [fetchNews, searchQuery]);
+
+    const handleLoadMore = React.useCallback(() => {
+        if (!hasMore || isLoading || isRefreshing || isLoadingMoreRef.current) {
+            return;
+        }
+        fetchNews(page + 1, { append: true });
+    }, [fetchNews, hasMore, isLoading, isRefreshing, page]);
+
+    const filteredNews = news;
 
     const renderNewsCard = ({ item }: { item: any }) => (
         <TouchableOpacity
@@ -219,7 +287,21 @@ export default function NewsList({ navigation }: { navigation: any }) {
                     contentContainerStyle={styles.listContent}
                     showsVerticalScrollIndicator={false}
                     refreshing={isRefreshing}
-                    onRefresh={() => fetchNews(true)}
+                    onRefresh={() => fetchNews(1, { refresh: true, append: false })}
+                    onEndReached={handleLoadMore}
+                    onEndReachedThreshold={0.3}
+                    ListFooterComponent={
+                        isLoadingMore ? (
+                            <View style={styles.footerLoader}>
+                                <ActivityIndicator size="small" color={COLOR.PRIMARY} />
+                                <Text style={styles.footerText}>Memuat berita lainnya...</Text>
+                            </View>
+                        ) : !hasMore && filteredNews.length > 0 ? (
+                            <View style={styles.footerLoader}>
+                                <Text style={styles.footerText}>Semua berita telah ditampilkan</Text>
+                            </View>
+                        ) : null
+                    }
                     ListEmptyComponent={
                         <View style={styles.emptyContainer}>
                             <Icon name="newspaper" size={normalize(60)} color={COLOR.GRAY} solid />
@@ -409,5 +491,16 @@ const styles = StyleSheet.create({
         marginTop: normalize(10),
         color: COLOR.PRIMARY,
         fontSize: normalize(14),
+    },
+    footerLoader: {
+        paddingVertical: normalize(16),
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexDirection: 'row',
+    },
+    footerText: {
+        marginLeft: normalize(8),
+        color: COLOR.GRAY,
+        fontSize: normalize(12),
     },
 });
