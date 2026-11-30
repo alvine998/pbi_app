@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Modal, TextInput, TouchableWithoutFeedback, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Modal, TextInput, TouchableWithoutFeedback, KeyboardAvoidingView, Platform, RefreshControl } from 'react-native';
+import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import normalize from 'react-native-normalize';
 import Icon from 'react-native-vector-icons/FontAwesome5';
@@ -57,6 +58,7 @@ const SAMPLE_DISCUSSIONS: Record<string, any> = {
 };
 
 export default function DiscussionDetail({ navigation, route }: DiscussionDetailProps) {
+  const { refreshing, onRefresh } = usePullToRefresh();
   const insets = useSafeAreaInsets();
   const discussionId = route?.params?.discussionId || 't-1';
   const discussion = SAMPLE_DISCUSSIONS[discussionId] || SAMPLE_DISCUSSIONS['t-1'];
@@ -86,6 +88,7 @@ export default function DiscussionDetail({ navigation, route }: DiscussionDetail
   return (
     <View style={{ flex: 1, backgroundColor: COLOR.WHITE, paddingTop: insets.top }}>
       <ScrollView
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR.PRIMARY]} />}
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: normalize(32) + insets.bottom }}
         showsVerticalScrollIndicator={false}

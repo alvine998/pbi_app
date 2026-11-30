@@ -4,8 +4,8 @@ import {
   Text,
   TouchableOpacity,
   ScrollView,
-  FlatList,
-} from 'react-native';
+  FlatList, RefreshControl } from 'react-native';
+import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { COLOR } from '../../utils/Color';
 import normalize from 'react-native-normalize';
 import Icon from 'react-native-vector-icons/FontAwesome5';
@@ -26,6 +26,7 @@ interface NotificationItem {
 }
 
 export default function Notification({ navigation }: NotificationProps) {
+  const { refreshing, onRefresh } = usePullToRefresh();
   const [displayLimit, setDisplayLimit] = useState(5);
 
   // Sample notification data
@@ -436,6 +437,7 @@ export default function Notification({ navigation }: NotificationProps) {
       {/* Notifications List */}
       <View style={{ paddingHorizontal: normalize(20) }}>
         <FlatList
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR.PRIMARY]} />}
           data={displayedNotifications}
           renderItem={renderNotification}
           keyExtractor={(item) => item.id.toString()}

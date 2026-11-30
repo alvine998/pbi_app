@@ -4,8 +4,8 @@ import {
     Text,
     TouchableOpacity,
     ScrollView,
-    FlatList,
-} from 'react-native';
+    FlatList, RefreshControl } from 'react-native';
+import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { COLOR } from '../../utils/Color';
 import normalize from 'react-native-normalize';
 import Icon from 'react-native-vector-icons/FontAwesome5';
@@ -24,6 +24,7 @@ interface Transaction {
 }
 
 export default function TransactionHistory({ navigation }: TransactionHistoryProps) {
+  const { refreshing, onRefresh } = usePullToRefresh();
     const [selectedFilter, setSelectedFilter] = useState<string>('all');
 
     const transactions: Transaction[] = [
@@ -374,6 +375,7 @@ export default function TransactionHistory({ navigation }: TransactionHistoryPro
             {/* Transaction List */}
             {filteredTransactions.length > 0 ? (
                 <FlatList
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR.PRIMARY]} />}
                     data={filteredTransactions}
                     renderItem={renderTransaction}
                     keyExtractor={item => item.id}

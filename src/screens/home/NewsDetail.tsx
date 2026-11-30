@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, ScrollView, Image, StatusBar, Dimensions, Share, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, Image, StatusBar, Dimensions, Share, Alert, RefreshControl } from 'react-native';
+import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { COLOR } from '../../utils/Color';
 import normalize from 'react-native-normalize';
 import Icon from 'react-native-vector-icons/FontAwesome5';
@@ -10,6 +11,7 @@ interface NewsDetailProps {
 }
 
 export default function NewsDetail({ navigation, route }: NewsDetailProps) {
+  const { refreshing, onRefresh } = usePullToRefresh();
   const { width } = Dimensions.get('window');
   const params = route.params || {};
 
@@ -58,6 +60,7 @@ export default function NewsDetail({ navigation, route }: NewsDetailProps) {
       <StatusBar backgroundColor="transparent" barStyle="light-content" translucent />
 
       <ScrollView
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR.PRIMARY]} />}
         style={{ flex: 1 }}
         showsVerticalScrollIndicator={false}
       >

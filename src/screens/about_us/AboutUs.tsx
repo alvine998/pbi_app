@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, ScrollView, Image } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, Image, RefreshControl } from 'react-native';
+import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { COLOR } from '../../utils/Color';
 import normalize from 'react-native-normalize';
 import Icon from 'react-native-vector-icons/FontAwesome5';
@@ -9,6 +10,7 @@ interface AboutUsProps {
 }
 
 export default function AboutUs({ navigation }: AboutUsProps) {
+  const { refreshing, onRefresh } = usePullToRefresh();
   const companyInfo = {
     name: 'PBI',
     tagline: 'Kreatif untuk Indonesia',
@@ -65,7 +67,8 @@ Dengan demikian, PBI berfungsi sebagai rumah stabilitas pemuda dan pemudi Indone
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: '#F8F9FA' }}>
+    <ScrollView
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR.PRIMARY]} />} style={{ flex: 1, backgroundColor: '#F8F9FA' }}>
       {/* Header */}
       <View
         style={{

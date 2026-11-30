@@ -7,8 +7,8 @@ import {
     Image,
     Alert,
     PermissionsAndroid,
-    Platform,
-} from 'react-native';
+    Platform, RefreshControl } from 'react-native';
+import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { COLOR } from '../../utils/Color';
 import normalize from 'react-native-normalize';
 import Icon from 'react-native-vector-icons/FontAwesome5';
@@ -21,6 +21,7 @@ interface KYCVerificationProps {
 }
 
 export default function KYCVerification({ navigation }: KYCVerificationProps) {
+  const { refreshing, onRefresh } = usePullToRefresh();
     const [ktpImage, setKtpImage] = useState<Asset | null>(null);
     const [selfieImage, setSelfieImage] = useState<Asset | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -310,6 +311,7 @@ export default function KYCVerification({ navigation }: KYCVerificationProps) {
             </View>
 
             <ScrollView
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR.PRIMARY]} />}
                 contentContainerStyle={{
                     padding: normalize(20),
                     paddingBottom: normalize(100),

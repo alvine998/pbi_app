@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, RefreshControl } from 'react-native';
+import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import normalize from 'react-native-normalize';
 import Icon from 'react-native-vector-icons/FontAwesome5';
 import { COLOR } from '../../utils/Color';
@@ -46,6 +47,7 @@ const getMonthMatrix = (year: number, monthIndex: number) => {
 const WEEKDAYS = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 
 export default function Event({ navigation }: EventScreenProps) {
+  const { refreshing, onRefresh } = usePullToRefresh();
   const today = new Date();
   const [currentMonth, setCurrentMonth] = React.useState<number>(today.getMonth());
   const [currentYear, setCurrentYear] = React.useState<number>(today.getFullYear());
@@ -92,7 +94,8 @@ export default function Event({ navigation }: EventScreenProps) {
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: COLOR.WHITE }}>
+    <ScrollView
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR.PRIMARY]} />} style={{ flex: 1, backgroundColor: COLOR.WHITE }}>
       {/* Header */}
       <View
         style={{

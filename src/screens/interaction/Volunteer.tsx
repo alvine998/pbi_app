@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Modal } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Modal, RefreshControl } from 'react-native';
+import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/FontAwesome5';
 import normalize from 'react-native-normalize';
@@ -41,6 +42,7 @@ const REQUIREMENTS = [
 ];
 
 export default function Volunteer({ navigation }: { navigation: any }) {
+  const { refreshing, onRefresh } = usePullToRefresh();
   const insets = useSafeAreaInsets();
   const [selectedProgram, setSelectedProgram] = React.useState<(typeof VOLUNTEER_PROGRAMS)[number] | null>(null);
   const [isModalVisible, setModalVisible] = React.useState(false);
@@ -68,6 +70,7 @@ export default function Volunteer({ navigation }: { navigation: any }) {
   return (
     <View style={{ flex: 1, backgroundColor: COLOR.WHITE, paddingTop: insets.top }}>
       <ScrollView
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR.PRIMARY]} />}
         style={{ flex: 1 }}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: normalize(32) + insets.bottom }}

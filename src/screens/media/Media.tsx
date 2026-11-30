@@ -4,8 +4,8 @@ import {
   Text,
   TouchableOpacity,
   ScrollView,
-  Linking,
-} from 'react-native';
+  Linking, RefreshControl } from 'react-native';
+import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { COLOR } from '../../utils/Color';
 import normalize from 'react-native-normalize';
 import Icon from 'react-native-vector-icons/FontAwesome5';
@@ -25,6 +25,7 @@ interface SocialMedia {
 }
 
 export default function Media({ navigation }: MediaProps) {
+  const { refreshing, onRefresh } = usePullToRefresh();
   const socialMediaPlatforms: SocialMedia[] = [
     {
       id: 1,
@@ -181,7 +182,8 @@ export default function Media({ navigation }: MediaProps) {
   );
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: '#F8F9FA' }}>
+    <ScrollView
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR.PRIMARY]} />} style={{ flex: 1, backgroundColor: '#F8F9FA' }}>
       {/* Header */}
       <View
         style={{

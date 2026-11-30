@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
+import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { COLOR } from '../../utils/Color';
 import normalize from 'react-native-normalize';
 import Icon from 'react-native-vector-icons/FontAwesome5';
@@ -9,8 +10,10 @@ interface InteraksiProps {
 }
 
 export default function Interaksi({ navigation }: InteraksiProps) {
+  const { refreshing, onRefresh } = usePullToRefresh();
   return (
     <ScrollView
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR.PRIMARY]} />}
       style={{
         flex: 1,
         backgroundColor: COLOR.WHITE,

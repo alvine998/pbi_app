@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Image } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Image, RefreshControl } from 'react-native';
+import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { COLOR } from '../../utils/Color';
 import normalize from 'react-native-normalize';
 import Icon from 'react-native-vector-icons/FontAwesome5';
@@ -11,6 +12,7 @@ interface AkunProps {
 }
 
 export default function Akun({ navigation }: AkunProps) {
+  const { refreshing, onRefresh } = usePullToRefresh();
   const { isAuthenticated, user, logout } = useAuth();
 
   const displayName = isAuthenticated && user?.name ? user.name : 'Tamu';
@@ -24,6 +26,7 @@ export default function Akun({ navigation }: AkunProps) {
 
   return (
     <ScrollView
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR.PRIMARY]} />}
       style={{
         flex: 1,
         backgroundColor: COLOR.WHITE,

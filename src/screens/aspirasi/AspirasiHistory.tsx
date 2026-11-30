@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, FlatList, Alert } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, FlatList, Alert, RefreshControl } from 'react-native';
+import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import normalize from 'react-native-normalize';
 import Icon from 'react-native-vector-icons/FontAwesome5';
@@ -40,6 +41,7 @@ const STATUS_CONFIG = {
 };
 
 export default function AspirasiHistory({ navigation }: { navigation: any }) {
+  const { refreshing, onRefresh } = usePullToRefresh();
     const insets = useSafeAreaInsets();
     const [history, setHistory] = useState(INITIAL_HISTORY);
 
@@ -121,6 +123,7 @@ export default function AspirasiHistory({ navigation }: { navigation: any }) {
             </View>
 
             <FlatList
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR.PRIMARY]} />}
                 data={history}
                 keyExtractor={(item) => item.id}
                 renderItem={renderHistoryItem}

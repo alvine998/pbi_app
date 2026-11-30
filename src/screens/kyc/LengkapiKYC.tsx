@@ -12,7 +12,9 @@ import {
   StyleSheet,
   KeyboardAvoidingView,
   ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
+import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import normalize from 'react-native-normalize';
 import Icon from 'react-native-vector-icons/FontAwesome5';
@@ -85,6 +87,8 @@ export default function LengkapiKYC({ navigation }: LengkapiKYCProps) {
   useEffect(() => {
     fetchMyKyc(true);
   }, [fetchMyKyc]);
+
+  const { refreshing, onRefresh } = usePullToRefresh(() => fetchMyKyc(false));
 
   const requestCameraPermission = async (): Promise<boolean> => {
     if (Platform.OS !== 'android') return true;
@@ -374,6 +378,9 @@ export default function LengkapiKYC({ navigation }: LengkapiKYCProps) {
             { paddingBottom: normalize(32) + insets.bottom },
           ]}
           showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR.PRIMARY]} />
+          }
         >
           <View style={styles.waitingCard}>
             <Image
@@ -436,6 +443,9 @@ export default function LengkapiKYC({ navigation }: LengkapiKYCProps) {
           ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR.PRIMARY]} />
+          }
         >
           {/* Info / Status Banner */}
           {isLoadingStatus ? (

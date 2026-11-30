@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Linking, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Linking, StyleSheet, RefreshControl } from 'react-native';
+import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import normalize from 'react-native-normalize';
 import Icon from 'react-native-vector-icons/FontAwesome5';
@@ -52,6 +53,7 @@ const CONTACT_METHODS = [
 ];
 
 export default function Bantuan({ navigation }: { navigation: any }) {
+  const { refreshing, onRefresh } = usePullToRefresh();
     const insets = useSafeAreaInsets();
     const [expandedIndex, setExpandedIndex] = React.useState<number | null>(null);
 
@@ -74,6 +76,7 @@ export default function Bantuan({ navigation }: { navigation: any }) {
             </View>
 
             <ScrollView
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR.PRIMARY]} />}
                 style={{ flex: 1 }}
                 contentContainerStyle={{ paddingBottom: normalize(32) + insets.bottom }}
                 showsVerticalScrollIndicator={false}

@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, TextInput } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, TextInput, RefreshControl } from 'react-native';
+import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/FontAwesome5';
 import normalize from 'react-native-normalize';
@@ -35,6 +36,7 @@ const DISCUSSION_TOPICS = [
 const TRENDING_TAGS = ['Pendanaan', 'Kampanye', 'Event Hybrid', 'Digitalisasi', 'Relawan'];
 
 export default function ForumDiskusi({ navigation }: { navigation: any }) {
+  const { refreshing, onRefresh } = usePullToRefresh();
   const insets = useSafeAreaInsets();
   const [searchQuery, setSearchQuery] = React.useState('');
 
@@ -45,6 +47,7 @@ export default function ForumDiskusi({ navigation }: { navigation: any }) {
   return (
     <View style={{ flex: 1, backgroundColor: COLOR.WHITE, paddingTop: insets.top }}>
       <ScrollView
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR.PRIMARY]} />}
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: normalize(32) + insets.bottom }}
         showsVerticalScrollIndicator={false}

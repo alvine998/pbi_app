@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, RefreshControl } from 'react-native';
+import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import normalize from 'react-native-normalize';
 import Icon from 'react-native-vector-icons/FontAwesome5';
@@ -93,11 +94,13 @@ const Card = ({ icon, label, color, onPress }: ServiceItem & { onPress?: () => v
 );
 
 export default function PPOB({ navigation }: PPOBProps) {
+  const { refreshing, onRefresh } = usePullToRefresh();
   const insets = useSafeAreaInsets();
 
   return (
     <View style={{ flex: 1, backgroundColor: COLOR.WHITE, paddingTop: insets.top }}>
       <ScrollView
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR.PRIMARY]} />}
         style={{ flex: 1 }}
         contentContainerStyle={{
           paddingBottom: normalize(24) + insets.bottom,

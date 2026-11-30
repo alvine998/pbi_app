@@ -7,8 +7,8 @@ import {
     TextInput,
     KeyboardAvoidingView,
     Platform,
-    Image,
-} from 'react-native';
+    Image, RefreshControl } from 'react-native';
+import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import normalize from 'react-native-normalize';
 import Icon from 'react-native-vector-icons/FontAwesome5';
@@ -22,6 +22,7 @@ interface Message {
 }
 
 export default function SOSLiveChat({ navigation }: { navigation: any }) {
+  const { refreshing, onRefresh } = usePullToRefresh();
     const insets = useSafeAreaInsets();
     const [messages, setMessages] = useState<Message[]>([
         {
@@ -122,6 +123,7 @@ export default function SOSLiveChat({ navigation }: { navigation: any }) {
             {/* Chat Messages */}
             <ScrollView
                 ref={scrollViewRef}
+                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR.PRIMARY]} />}
                 style={{ flex: 1, paddingHorizontal: normalize(20) }}
                 contentContainerStyle={{ paddingVertical: normalize(20) }}
                 showsVerticalScrollIndicator={false}

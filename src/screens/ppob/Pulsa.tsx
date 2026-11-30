@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, ScrollView, TextInput } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, TextInput, RefreshControl } from 'react-native';
+import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import normalize from 'react-native-normalize';
 import Icon from 'react-native-vector-icons/FontAwesome5';
@@ -26,6 +27,7 @@ interface PulsaProps {
 }
 
 export default function Pulsa({ navigation }: PulsaProps) {
+  const { refreshing, onRefresh } = usePullToRefresh();
   const insets = useSafeAreaInsets();
   const [phoneNumber, setPhoneNumber] = React.useState('');
   const [selectedPackage, setSelectedPackage] = React.useState<PulsaPackage | null>(null);
@@ -33,6 +35,7 @@ export default function Pulsa({ navigation }: PulsaProps) {
   return (
     <View style={{ flex: 1, backgroundColor: COLOR.WHITE, paddingTop: insets.top }}>
       <ScrollView
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR.PRIMARY]} />}
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: normalize(32) + insets.bottom }}
         showsVerticalScrollIndicator={false}

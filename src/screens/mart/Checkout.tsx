@@ -4,8 +4,8 @@ import {
     Text,
     TouchableOpacity,
     ScrollView,
-    TextInput,
-} from 'react-native';
+    TextInput, RefreshControl } from 'react-native';
+import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { COLOR } from '../../utils/Color';
 import normalize from 'react-native-normalize';
 import Icon from 'react-native-vector-icons/FontAwesome5';
@@ -17,6 +17,7 @@ interface CheckoutProps {
 }
 
 export default function Checkout({ navigation, route }: CheckoutProps) {
+  const { refreshing, onRefresh } = usePullToRefresh();
     const { cartItems = [], total = 0 } = route.params || {};
 
     const [selectedPayment, setSelectedPayment] = useState('');
@@ -122,6 +123,7 @@ export default function Checkout({ navigation, route }: CheckoutProps) {
             </View>
 
             <ScrollView
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR.PRIMARY]} />}
                 contentContainerStyle={{
                     padding: normalize(20),
                     paddingBottom: normalize(120),

@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, ScrollView, TextInput } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, TextInput, RefreshControl } from 'react-native';
+import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import normalize from 'react-native-normalize';
 import Icon from 'react-native-vector-icons/FontAwesome5';
@@ -13,6 +14,7 @@ const FINANCE_COMPANIES = [
 ];
 
 export default function TagihanAngsuran({ navigation }: { navigation: any }) {
+  const { refreshing, onRefresh } = usePullToRefresh();
   const insets = useSafeAreaInsets();
   const [contractNumber, setContractNumber] = React.useState('');
   const [selectedCompany, setSelectedCompany] = React.useState<typeof FINANCE_COMPANIES[0] | null>(null);
@@ -24,6 +26,7 @@ export default function TagihanAngsuran({ navigation }: { navigation: any }) {
   return (
     <View style={{ flex: 1, backgroundColor: COLOR.WHITE, paddingTop: insets.top }}>
       <ScrollView
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR.PRIMARY]} />}
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: normalize(32) + insets.bottom }}
         showsVerticalScrollIndicator={false}

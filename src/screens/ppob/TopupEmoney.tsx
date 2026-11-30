@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, ScrollView, TextInput } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, TextInput, RefreshControl } from 'react-native';
+import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import normalize from 'react-native-normalize';
 import Icon from 'react-native-vector-icons/FontAwesome5';
@@ -16,6 +17,7 @@ const EMONEY_OPTIONS = [
 const NOMINALS = ['Rp20.000', 'Rp50.000', 'Rp100.000', 'Rp200.000', 'Rp500.000'];
 
 export default function TopupEmoney({ navigation }: { navigation: any }) {
+  const { refreshing, onRefresh } = usePullToRefresh();
   const insets = useSafeAreaInsets();
   const [selectedWallet, setSelectedWallet] = React.useState<typeof EMONEY_OPTIONS[0] | null>(null);
   const [phoneNumber, setPhoneNumber] = React.useState('');
@@ -26,6 +28,7 @@ export default function TopupEmoney({ navigation }: { navigation: any }) {
   return (
     <View style={{ flex: 1, backgroundColor: COLOR.WHITE, paddingTop: insets.top }}>
       <ScrollView
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR.PRIMARY]} />}
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: normalize(32) + insets.bottom }}
         showsVerticalScrollIndicator={false}

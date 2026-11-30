@@ -5,8 +5,8 @@ import {
     TouchableOpacity,
     ScrollView,
     Image,
-    FlatList,
-} from 'react-native';
+    FlatList, RefreshControl } from 'react-native';
+import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { COLOR } from '../../utils/Color';
 import normalize from 'react-native-normalize';
 import Icon from 'react-native-vector-icons/FontAwesome5';
@@ -26,6 +26,7 @@ interface CartItem {
 }
 
 export default function Cart({ navigation }: CartProps) {
+  const { refreshing, onRefresh } = usePullToRefresh();
     const [cartItems, setCartItems] = useState<CartItem[]>([
         {
             id: 1,
@@ -277,6 +278,7 @@ export default function Cart({ navigation }: CartProps) {
             {cartItems.length > 0 ? (
                 <>
                     <FlatList
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR.PRIMARY]} />}
                         data={cartItems}
                         renderItem={renderCartItem}
                         keyExtractor={item => item.id.toString()}

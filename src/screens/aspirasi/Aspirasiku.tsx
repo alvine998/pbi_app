@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, TextInput, StyleSheet, Alert, Image } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, TextInput, StyleSheet, Alert, Image, RefreshControl } from 'react-native';
+import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import normalize from 'react-native-normalize';
 import Icon from 'react-native-vector-icons/FontAwesome5';
@@ -16,6 +17,7 @@ const TYPES = [
 const MAX_FILE_SIZE = 1 * 1024 * 1024; // 1MB in bytes
 
 export default function Aspirasiku({ navigation }: { navigation: any }) {
+  const { refreshing, onRefresh } = usePullToRefresh();
     const insets = useSafeAreaInsets();
     const [selectedType, setSelectedType] = React.useState('aspirasi');
     const [title, setTitle] = React.useState('');
@@ -112,6 +114,7 @@ export default function Aspirasiku({ navigation }: { navigation: any }) {
             </View>
 
             <ScrollView
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR.PRIMARY]} />}
                 style={{ flex: 1 }}
                 contentContainerStyle={{ paddingBottom: normalize(32) + insets.bottom }}
                 showsVerticalScrollIndicator={false}

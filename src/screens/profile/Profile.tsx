@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -8,7 +8,9 @@ import {
   Alert,
   Modal,
   TextInput,
+  RefreshControl,
 } from 'react-native';
+import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { COLOR } from '../../utils/Color';
 import normalize from 'react-native-normalize';
 import Icon from 'react-native-vector-icons/FontAwesome5';
@@ -45,39 +47,44 @@ export default function Profile({ navigation }: ProfileProps) {
     phone: '',
   });
 
-  useEffect(() => {
-    const fetchProfile = async () => {
-      if (!isAuthenticated || !user?.id) return;
-      try {
-        setLoading(true);
-        const response = await api.get(`/users/${user.id}`);
-        const fetchedProfile = response.data?.data || response.data || null;
-        setProfile(fetchedProfile);
-        if (fetchedProfile) {
-          await updateUserData({
-            kycStatus: fetchedProfile.kycStatus,
-            isKycVerified: Boolean(fetchedProfile.isKycVerified),
-            kycRejectionReason: fetchedProfile.kycRejectionReason || null,
-          });
-          await refreshAuth(true);
-        }
-      } catch (err) {
-        Toast.show({
-          type: 'error',
-          text1: 'Gagal memuat profil',
-          text2: 'Silakan coba lagi',
-          position: 'top',
+  const fetchProfile = useCallback(async (showLoader = true) => {
+    if (!isAuthenticated || !user?.id) return;
+    try {
+      if (showLoader) setLoading(true);
+      const response = await api.get(`/users/${user.id}`);
+      const fetchedProfile = response.data?.data || response.data || null;
+      setProfile(fetchedProfile);
+      if (fetchedProfile) {
+        await updateUserData({
+          kycStatus: fetchedProfile.kycStatus,
+          isKycVerified: Boolean(fetchedProfile.isKycVerified),
+          kycRejectionReason: fetchedProfile.kycRejectionReason || null,
         });
-      } finally {
-        setLoading(false);
+        await refreshAuth(true);
       }
-    };
+    } catch (err) {
+      Toast.show({
+        type: 'error',
+        text1: 'Gagal memuat profil',
+        text2: 'Silakan coba lagi',
+        position: 'top',
+      });
+    } finally {
+      if (showLoader) setLoading(false);
+    }
+  }, [isAuthenticated, user?.id, refreshAuth]);
 
+  const { refreshing, onRefresh } = usePullToRefresh(async () => {
+    await refreshAuth(true);
+    await fetchProfile(false);
+  });
+
+  useEffect(() => {
     if (isFocused) {
       refreshAuth();
-      fetchProfile();
+      fetchProfile(true);
     }
-  }, [isFocused, isAuthenticated, user?.id]);
+  }, [isFocused, fetchProfile]);
 
   // Initialize edit form values when entering edit mode or when profile changes
   useEffect(() => {
@@ -137,7 +144,12 @@ export default function Profile({ navigation }: ProfileProps) {
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: '#F8F9FA' }}>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: '#F8F9FA' }}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR.PRIMARY]} />
+      }
+    >
       {/* Header */}
       <View
         style={{

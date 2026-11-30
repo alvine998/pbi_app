@@ -5,8 +5,8 @@ import {
   TouchableOpacity,
   ScrollView,
   Image,
-  TextInput,
-} from 'react-native';
+  TextInput, RefreshControl } from 'react-native';
+import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { COLOR } from '../../utils/Color';
 import normalize from 'react-native-normalize';
 import Icon from 'react-native-vector-icons/FontAwesome5';
@@ -31,6 +31,7 @@ interface Product {
 }
 
 export default function ProductDetail({ navigation, route }: ProductDetailProps) {
+  const { refreshing, onRefresh } = usePullToRefresh();
   const { product } = route.params || {};
   const [quantity, setQuantity] = useState(1);
   const [selectedSize, setSelectedSize] = useState('');
@@ -132,7 +133,8 @@ export default function ProductDetail({ navigation, route }: ProductDetailProps)
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: '#F8F9FA' }}>
+    <ScrollView
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR.PRIMARY]} />} style={{ flex: 1, backgroundColor: '#F8F9FA' }}>
       {/* Header */}
       <View
         style={{

@@ -6,8 +6,8 @@ import {
   StatusBar,
   ScrollView,
   BackHandler,
-  ActivityIndicator,
-} from 'react-native';
+  ActivityIndicator, RefreshControl } from 'react-native';
+import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import React, { useState, useEffect } from 'react';
 import normalize from 'react-native-normalize';
 import { COLOR } from '../../utils/Color';
@@ -46,6 +46,7 @@ const decodeJwt = (token: string) => {
 };
 
 export default function Login({ navigation }: { navigation: any }) {
+  const { refreshing, onRefresh } = usePullToRefresh();
   const [isVisible, setIsVisible] = useState<boolean>(false);
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
@@ -355,6 +356,7 @@ export default function Login({ navigation }: { navigation: any }) {
       </View>
 
       <ScrollView
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR.PRIMARY]} />}
         style={{ flex: 1 }}
         contentContainerStyle={{
           paddingBottom: normalize(30),

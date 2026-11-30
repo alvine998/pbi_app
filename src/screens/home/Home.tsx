@@ -21,6 +21,8 @@ import { useAuth } from '../../hooks/useAuth';
 import { useIsFocused } from '@react-navigation/native';
 import api from '../../services/api';
 import { normalizeNewsImage } from '../../utils/imageUrl';
+import { updateUserData } from '../../services/storage';
+import { getKycStatus } from '../../utils/kyc';
 
 interface HomeProps {
   navigation: any;
@@ -124,11 +126,44 @@ export default function Home({ navigation }: HomeProps) {
   const [news, setNews] = React.useState<any[]>([]);
   const [isNewsLoading, setIsNewsLoading] = React.useState(true);
 
-  React.useEffect(() => {
-    if (isFocused && news.length === 0) {
-      fetchLatestNews();
+  const syncKycStatus = React.useCallback(async () => {
+    if (!isAuthenticated) return;
+    try {
+      const response = await api.get('/kyc/me');
+      const data = response.data;
+      if (!data) return;
+
+      const nextStatus = getKycStatus(data);
+      const nextVerified = Boolean(data.isKycVerified) || nextStatus === 'approved';
+      const nextReason = data.kycRejectionReason || null;
+
+      if (
+        user?.kycStatus !== (data.kycStatus || nextStatus) ||
+        Boolean(user?.isKycVerified) !== nextVerified ||
+        (user?.kycRejectionReason || null) !== nextReason
+      ) {
+        await updateUserData({
+          kycStatus: data.kycStatus || nextStatus,
+          isKycVerified: nextVerified,
+          kycRejectionReason: nextReason,
+        });
+        await refreshAuth(true);
+      }
+    } catch {
+      // Ignore silent background sync errors
     }
-  }, [isFocused, news.length]);
+  }, [isAuthenticated, user?.kycStatus, user?.isKycVerified, user?.kycRejectionReason, refreshAuth]);
+
+  React.useEffect(() => {
+    if (isFocused) {
+      if (news.length === 0) {
+        fetchLatestNews();
+      }
+      if (isAuthenticated) {
+        syncKycStatus();
+      }
+    }
+  }, [isFocused, news.length, isAuthenticated, syncKycStatus]);
 
   const fetchLatestNews = async () => {
     setIsNewsLoading(true);
@@ -204,26 +239,25 @@ export default function Home({ navigation }: HomeProps) {
   };
 
 
-  const onRefresh = React.useCallback(() => {
+  const onRefresh = React.useCallback(async () => {
     setRefreshing(true);
 
-    // Simulate refreshing data
-    setTimeout(() => {
-      // Reset carousel to first slide
-      setCurrentSlide(0);
-      // Reset animation value
-      slideAnim.setValue(0);
+    await Promise.all([fetchLatestNews(), syncKycStatus()]);
 
-      Toast.show({
-        type: 'success',
-        text1: 'Data Diperbarui',
-        text2: 'Konten telah diperbarui dengan data terbaru',
-        position: 'top',
-      });
+    // Reset carousel to first slide
+    setCurrentSlide(0);
+    // Reset animation value
+    slideAnim.setValue(0);
 
-      setRefreshing(false);
-    }, 2000); // Simulate 2 second refresh time
-  }, [slideAnim]);
+    Toast.show({
+      type: 'success',
+      text1: 'Data Diperbarui',
+      text2: 'Konten telah diperbarui dengan data terbaru',
+      position: 'top',
+    });
+
+    setRefreshing(false);
+  }, [slideAnim, syncKycStatus]);
 
   // Get user name from auth or use guest
   const displayName = isAuthenticated && user ? user.name : 'Tamu';

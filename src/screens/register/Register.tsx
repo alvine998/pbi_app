@@ -5,8 +5,8 @@ import {
   TouchableOpacity,
   StatusBar,
   ScrollView,
-  BackHandler,
-} from 'react-native';
+  BackHandler, RefreshControl } from 'react-native';
+import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import React, { useState, useEffect } from 'react';
 import normalize from 'react-native-normalize';
 import { COLOR } from '../../utils/Color';
@@ -19,6 +19,7 @@ interface RegisterProps {
 }
 
 export default function Register({ navigation }: RegisterProps) {
+  const { refreshing, onRefresh } = usePullToRefresh();
   const [isVisible, setIsVisible] = useState<boolean>(false);
   const [isVisible2, setIsVisible2] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -211,6 +212,7 @@ export default function Register({ navigation }: RegisterProps) {
       </View>
 
       <ScrollView
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR.PRIMARY]} />}
         style={{ flex: 1 }}
         contentContainerStyle={{
           paddingBottom: normalize(30),
