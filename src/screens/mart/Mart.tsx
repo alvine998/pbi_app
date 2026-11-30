@@ -3,7 +3,6 @@ import {
   View,
   Text,
   TouchableOpacity,
-  ScrollView,
   TextInput,
   FlatList,
   Image,
@@ -17,6 +16,7 @@ import Icon from 'react-native-vector-icons/FontAwesome5';
 import api from '../../services/api';
 import Toast from 'react-native-toast-message';
 import { useDebounce } from '../../hooks/useDebounce';
+import { useCart } from '../../context/CartContext';
 
 interface MartProps {
   navigation: any;
@@ -38,6 +38,8 @@ interface Product {
 export default function Mart({ navigation }: MartProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const debouncedSearchQuery = useDebounce(searchQuery);
+  const { cartItems } = useCart();
+  const cartQuantity = cartItems.reduce((total, item) => total + item.quantity, 0);
   const [selectedCategory, setSelectedCategory] = useState('Semua');
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [sortBy, setSortBy] = useState('Terbaru');
@@ -330,7 +332,41 @@ export default function Mart({ navigation }: MartProps) {
           Mart
         </Text>
 
-        <View style={{ width: normalize(40) }} />
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={`Buka keranjang, ${cartQuantity} produk`}
+          onPress={() => navigation.navigate('Cart')}
+          style={{
+            width: normalize(40),
+            height: normalize(40),
+            borderRadius: normalize(20),
+            backgroundColor: COLOR.PRIMARY,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
+          <Icon name="shopping-cart" size={normalize(16)} color={COLOR.SECONDARY} solid />
+          {cartQuantity > 0 && (
+            <View
+              style={{
+                position: 'absolute',
+                top: normalize(-3),
+                right: normalize(-3),
+                minWidth: normalize(16),
+                height: normalize(16),
+                paddingHorizontal: normalize(3),
+                borderRadius: normalize(8),
+                backgroundColor: COLOR.DANGER,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Text style={{ color: COLOR.WHITE, fontSize: normalize(9), fontWeight: 'bold' }}>
+                {cartQuantity > 99 ? '99+' : cartQuantity}
+              </Text>
+            </View>
+          )}
+        </TouchableOpacity>
       </View>
 
       {/* Search Bar */}
@@ -338,36 +374,88 @@ export default function Mart({ navigation }: MartProps) {
         style={{
           flexDirection: 'row',
           alignItems: 'center',
-          margin: normalize(20),
-          paddingHorizontal: normalize(15),
-          paddingVertical: normalize(12),
-          backgroundColor: COLOR.WHITE,
-          borderRadius: normalize(25),
-          elevation: 2,
-          shadowColor: '#000',
-          shadowOffset: {
-            width: 0,
-            height: 1,
-          },
-          shadowOpacity: 0.1,
-          shadowRadius: 2,
+          marginHorizontal: normalize(20),
+          marginTop: normalize(16),
+          marginBottom: normalize(20),
+          gap: normalize(10),
         }}
       >
-        <Icon name="search" size={normalize(16)} color={COLOR.GRAY} solid />
-        <TextInput
+        <View
           style={{
             flex: 1,
-            marginLeft: normalize(10),
-            fontSize: normalize(14),
-            color: COLOR.PRIMARY,
+            minWidth: 0,
+            height: normalize(48),
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingHorizontal: normalize(14),
+            borderRadius: normalize(14),
+            borderWidth: 1,
+            borderColor: '#E3E7ED',
+            backgroundColor: COLOR.WHITE,
           }}
-          placeholder="Cari produk..."
-          placeholderTextColor={COLOR.GRAY}
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-        />
-        <TouchableOpacity onPress={() => setShowFilterModal(true)}>
-          <Icon name="filter" size={normalize(16)} color={COLOR.PRIMARY} solid />
+        >
+          <Icon name="search" size={normalize(16)} color={COLOR.GRAY} solid />
+          <TextInput
+            style={{
+              flex: 1,
+              minWidth: 0,
+              height: '100%',
+              marginLeft: normalize(10),
+              paddingVertical: 0,
+              color: COLOR.PRIMARY,
+              fontSize: normalize(14),
+            }}
+            placeholder="Cari produk..."
+            placeholderTextColor={COLOR.GRAY}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            returnKeyType="search"
+            accessibilityLabel="Cari produk"
+          />
+          {searchQuery.length > 0 && (
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Hapus kata kunci pencarian"
+              hitSlop={8}
+              onPress={() => setSearchQuery('')}
+              style={{
+                width: normalize(28),
+                height: normalize(36),
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginLeft: normalize(4),
+              }}
+            >
+              <Icon name="times-circle" size={normalize(16)} color={COLOR.GRAY} solid />
+            </TouchableOpacity>
+          )}
+        </View>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Buka filter produk"
+          onPress={() => setShowFilterModal(true)}
+          activeOpacity={0.8}
+          style={{
+            height: normalize(48),
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            paddingHorizontal: normalize(14),
+            borderRadius: normalize(14),
+            backgroundColor: COLOR.PRIMARY,
+          }}
+        >
+          <Icon name="filter" size={normalize(14)} color={COLOR.SECONDARY} solid />
+          <Text
+            style={{
+              marginLeft: normalize(7),
+              color: COLOR.SECONDARY,
+              fontSize: normalize(13),
+              fontWeight: '700',
+            }}
+          >
+            Filter
+          </Text>
         </TouchableOpacity>
       </View>
 

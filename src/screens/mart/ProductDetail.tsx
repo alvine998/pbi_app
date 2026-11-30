@@ -1,17 +1,26 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   View,
   Text,
   TouchableOpacity,
   ScrollView,
   Image,
-  TextInput, RefreshControl } from 'react-native';
+  TextInput,
+  RefreshControl,
+  FlatList,
+  Modal,
+  StatusBar,
+  Dimensions,
+} from 'react-native';
 import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { COLOR } from '../../utils/Color';
 import normalize from 'react-native-normalize';
 import Icon from 'react-native-vector-icons/FontAwesome5';
 import Toast from 'react-native-toast-message';
 import { useCart } from '../../context/CartContext';
+import { normalizeImageUrl } from '../../utils/imageUrl';
+
+const SCREEN_WIDTH = Dimensions.get('window').width;
 
 interface ProductDetailProps {
   navigation: any;
@@ -38,22 +47,41 @@ export default function ProductDetail({ navigation, route }: ProductDetailProps)
   const [quantity, setQuantity] = useState(1);
   const [selectedSize, setSelectedSize] = useState('');
   const [selectedColor, setSelectedColor] = useState('');
+  const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+  const [isImageViewerOpen, setIsImageViewerOpen] = useState(false);
+  const imagePagerRef = useRef<FlatList<string>>(null);
+  const viewerPagerRef = useRef<FlatList<string>>(null);
 
-  // Default product data if none provided
-  const defaultProduct: Product = {
-    id: 1,
-    name: 'Smartphone Samsung Galaxy A54',
-    price: 4500000,
-    originalPrice: 5000000,
-    images: ['https://via.placeholder.com/400x400/4A90E2/FFFFFF?text=Samsung'],
-    sold: 125,
-    category: 'Elektronik',
-    rating: 4.5,
-    description: 'Smartphone terbaru dari Samsung dengan kamera berkualitas tinggi, prosesor yang powerful, and baterai tahan lama. Dilengkapi dengan layar AMOLED 6.4 inch and fitur fast charging.',
-    stock: 50,
+  const currentProduct: Product = product || {
+    id: 0,
+    name: 'Produk tidak tersedia',
+    price: 0,
+    images: [],
+    sold: 0,
+    category: '',
+    rating: 0,
+    description: '',
+    stock: 0,
+  };
+  const productImages = Array.isArray(currentProduct.images)
+    ? currentProduct.images
+        .filter((image): image is string => typeof image === 'string' && image.trim().length > 0)
+        .map(image => normalizeImageUrl(image.trim()) || '')
+        .filter(Boolean)
+    : [];
+
+  const selectImage = (index: number) => {
+    setSelectedImageIndex(index);
+    imagePagerRef.current?.scrollToIndex({ index, animated: true });
   };
 
-  const currentProduct = product || defaultProduct;
+  const openImageViewer = () => {
+    if (productImages.length === 0) return;
+    setIsImageViewerOpen(true);
+    requestAnimationFrame(() => {
+      viewerPagerRef.current?.scrollToIndex({ index: selectedImageIndex, animated: false });
+    });
+  };
 
   const formatPrice = (price: number) => {
     return new Intl.NumberFormat('id-ID', {
@@ -107,7 +135,7 @@ export default function ProductDetail({ navigation, route }: ProductDetailProps)
         id: currentProduct.id,
         name: currentProduct.name,
         price: currentProduct.price,
-        image: currentProduct.images[0] || 'https://via.placeholder.com/200x200/F3F4F6/999999?text=No+Image',
+        image: productImages[0] || '',
         quantity: quantity,
         stock: currentProduct.stock || 99,
       },
@@ -223,53 +251,118 @@ export default function ProductDetail({ navigation, route }: ProductDetailProps)
       </View>
 
       {/* Product Image */}
-      <View
-        style={{
-          margin: normalize(20),
-          borderRadius: normalize(15),
-          overflow: 'hidden',
-          elevation: 3,
-          shadowColor: '#000',
-          shadowOffset: {
-            width: 0,
-            height: 2,
-          },
-          shadowOpacity: 0.1,
-          shadowRadius: 3.84,
-        }}
-      >
-        <Image
-          source={{ uri: currentProduct.images[0] || 'https://via.placeholder.com/200x200/F3F4F6/999999?text=No+Image' }}
+      <View style={{ margin: normalize(20) }}>
+        <TouchableOpacity
+          activeOpacity={productImages.length ? 0.92 : 1}
+          onPress={openImageViewer}
+          accessibilityRole="button"
+          accessibilityLabel={productImages.length ? 'Buka foto produk layar penuh' : 'Foto produk tidak tersedia'}
           style={{
-            width: '100%',
-            height: normalize(250),
-            resizeMode: 'cover',
+            height: normalize(300),
+            borderRadius: normalize(18),
+            overflow: 'hidden',
+            backgroundColor: COLOR.WHITE,
+            elevation: 3,
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 2 },
+            shadowOpacity: 0.1,
+            shadowRadius: 3.84,
           }}
-        />
-        {currentProduct.originalPrice && (
-          <View
-            style={{
-              position: 'absolute',
-              top: normalize(15),
-              left: normalize(15),
-              backgroundColor: COLOR.DANGER,
-              paddingHorizontal: normalize(8),
-              paddingVertical: normalize(4),
-              borderRadius: normalize(12),
-            }}
-          >
-            <Text
-              style={{
-                fontSize: normalize(12),
-                color: COLOR.WHITE,
-                fontWeight: 'bold',
+        >
+          {productImages.length ? (
+            <FlatList
+              ref={imagePagerRef}
+              data={productImages}
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
+              keyExtractor={(image, index) => `${image}-${index}`}
+              onMomentumScrollEnd={event => {
+                const pageWidth = SCREEN_WIDTH - normalize(40);
+                const index = Math.round(event.nativeEvent.contentOffset.x / pageWidth);
+                setSelectedImageIndex(Math.max(0, Math.min(index, productImages.length - 1)));
               }}
-            >
-              {Math.round(((currentProduct.originalPrice - currentProduct.price) / currentProduct.originalPrice) * 100)}% OFF
+              getItemLayout={(_, index) => {
+                const pageWidth = SCREEN_WIDTH - normalize(40);
+                return { length: pageWidth, offset: pageWidth * index, index };
+              }}
+              renderItem={({ item }) => (
+                <View style={{ width: SCREEN_WIDTH - normalize(40), height: normalize(300), alignItems: 'center', justifyContent: 'center' }}>
+                  <Image source={{ uri: item }} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
+                </View>
+              )}
+            />
+          ) : (
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F3F4F6' }}>
+              <Icon name="image" size={normalize(36)} color={COLOR.GRAY} />
+              <Text style={{ color: COLOR.GRAY, fontSize: normalize(13), marginTop: normalize(8) }}>Foto produk belum tersedia</Text>
+            </View>
+          )}
+          {currentProduct.originalPrice && (
+            <View style={{ position: 'absolute', top: normalize(15), left: normalize(15), backgroundColor: COLOR.DANGER, paddingHorizontal: normalize(8), paddingVertical: normalize(4), borderRadius: normalize(12) }}>
+              <Text style={{ fontSize: normalize(12), color: COLOR.WHITE, fontWeight: 'bold' }}>
+                {Math.round(((currentProduct.originalPrice - currentProduct.price) / currentProduct.originalPrice) * 100)}% OFF
+              </Text>
+            </View>
+          )}
+          {!!productImages.length && (
+            <View style={{ position: 'absolute', right: normalize(12), bottom: normalize(12), backgroundColor: 'rgba(0,0,0,0.62)', borderRadius: normalize(14), paddingHorizontal: normalize(10), paddingVertical: normalize(5), flexDirection: 'row', alignItems: 'center' }}>
+              <Icon name="expand" size={normalize(11)} color={COLOR.WHITE} />
+              <Text style={{ color: COLOR.WHITE, fontSize: normalize(11), marginLeft: normalize(6) }}>Lihat foto</Text>
+            </View>
+          )}
+        </TouchableOpacity>
+
+        {productImages.length > 1 && (
+          <>
+            <Text style={{ fontSize: normalize(12), color: COLOR.GRAY, marginTop: normalize(10), marginBottom: normalize(8) }}>
+              Geser foto untuk melihat lainnya · {selectedImageIndex + 1}/{productImages.length}
             </Text>
-          </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: normalize(10) }}>
+              {productImages.map((image, index) => (
+                <TouchableOpacity
+                  key={`${image}-thumbnail-${index}`}
+                  onPress={() => selectImage(index)}
+                  activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Lihat foto ${index + 1}`}
+                  style={{ width: normalize(62), height: normalize(62), borderRadius: normalize(10), overflow: 'hidden', borderWidth: index === selectedImageIndex ? 2 : 1, borderColor: index === selectedImageIndex ? COLOR.PRIMARY : '#E5E7EB', backgroundColor: COLOR.WHITE }}
+                >
+                  <Image source={{ uri: image }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </>
         )}
       </View>
+
+      <Modal visible={isImageViewerOpen} transparent animationType="fade" onRequestClose={() => setIsImageViewerOpen(false)}>
+        <StatusBar backgroundColor="#000000" barStyle="light-content" />
+        <View style={{ flex: 1, backgroundColor: '#000000' }}>
+          <View style={{ position: 'absolute', top: normalize(48), left: normalize(20), right: normalize(20), zIndex: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text style={{ color: COLOR.WHITE, fontSize: normalize(14), fontWeight: '600' }}>{selectedImageIndex + 1} / {productImages.length}</Text>
+            <TouchableOpacity onPress={() => setIsImageViewerOpen(false)} style={{ width: normalize(40), height: normalize(40), borderRadius: normalize(20), backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Tutup foto">
+              <Icon name="times" size={normalize(18)} color={COLOR.WHITE} />
+            </TouchableOpacity>
+          </View>
+          <FlatList
+            ref={viewerPagerRef}
+            data={productImages}
+            horizontal
+            pagingEnabled
+            initialScrollIndex={selectedImageIndex}
+            getItemLayout={(_, index) => ({ length: SCREEN_WIDTH, offset: SCREEN_WIDTH * index, index })}
+            showsHorizontalScrollIndicator={false}
+            keyExtractor={(image, index) => `viewer-${image}-${index}`}
+            onMomentumScrollEnd={event => setSelectedImageIndex(Math.round(event.nativeEvent.contentOffset.x / SCREEN_WIDTH))}
+            renderItem={({ item }) => (
+              <View style={{ width: SCREEN_WIDTH, flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                <Image source={{ uri: item }} style={{ width: SCREEN_WIDTH, height: '78%' }} resizeMode="contain" />
+              </View>
+            )}
+          />
+        </View>
+      </Modal>
 
       {/* Product Info */}
       <View style={{ paddingHorizontal: normalize(20) }}>
