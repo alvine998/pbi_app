@@ -37,6 +37,7 @@ export default function Profile({ navigation }: ProfileProps) {
   const isFocused = useIsFocused();
   const [loading, setLoading] = useState<boolean>(false);
   const [profile, setProfile] = useState<any>(null);
+  const [avatarError, setAvatarError] = useState<boolean>(false);
 
   const fetchProfile = useCallback(async (showLoader = true) => {
     if (!isAuthenticated || !user?.id) return;
@@ -96,12 +97,18 @@ export default function Profile({ navigation }: ProfileProps) {
     volunteerHours: 156,
   };
 
+  const avatarUri = getAvatarUrl(profile?.avatar ?? user?.avatar);
+
+  useEffect(() => {
+    setAvatarError(false);
+  }, [avatarUri]);
+
   const userProfile = {
     ...baseUserProfile,
     name: profile?.name ?? user?.name ?? baseUserProfile.name,
     email: profile?.email ?? user?.email ?? baseUserProfile.email,
     phone: profile?.phone ?? user?.phone ?? baseUserProfile.phone,
-    avatar: getAvatarUrl(profile?.avatar ?? user?.avatar) || baseUserProfile.avatar,
+    avatar: avatarUri,
     joinDate: profile?.createdAt
       ? new Date(profile.createdAt).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })
       : baseUserProfile.joinDate,
@@ -209,14 +216,21 @@ export default function Profile({ navigation }: ProfileProps) {
               borderColor: COLOR.SECONDARY,
             }}
           >
-            <Image
-              source={{ uri: userProfile.avatar }}
-              style={{
-                width: normalize(90),
-                height: normalize(90),
-                borderRadius: normalize(45),
-              }}
-            />
+            {userProfile.avatar && !avatarError ? (
+              <Image
+                source={{ uri: userProfile.avatar }}
+                onError={() => setAvatarError(true)}
+                style={{
+                  width: normalize(90),
+                  height: normalize(90),
+                  borderRadius: normalize(45),
+                }}
+              />
+            ) : (
+              <Text style={{ color: COLOR.WHITE, fontSize: normalize(32), fontWeight: 'bold' }}>
+                {userProfile.name ? userProfile.name.charAt(0).toUpperCase() : 'U'}
+              </Text>
+            )}
           </View>
 
           <Text

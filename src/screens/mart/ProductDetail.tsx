@@ -11,6 +11,7 @@ import { COLOR } from '../../utils/Color';
 import normalize from 'react-native-normalize';
 import Icon from 'react-native-vector-icons/FontAwesome5';
 import Toast from 'react-native-toast-message';
+import { useCart } from '../../context/CartContext';
 
 interface ProductDetailProps {
   navigation: any;
@@ -32,6 +33,7 @@ interface Product {
 
 export default function ProductDetail({ navigation, route }: ProductDetailProps) {
   const { refreshing, onRefresh } = usePullToRefresh();
+  const { addItem, isCartReady } = useCart();
   const { product } = route.params || {};
   const [quantity, setQuantity] = useState(1);
   const [selectedSize, setSelectedSize] = useState('');
@@ -61,18 +63,41 @@ export default function ProductDetail({ navigation, route }: ProductDetailProps)
     }).format(price);
   };
 
-  const handleAddToCart = () => {
-    Toast.show({
-      type: 'success',
-      text1: 'Berhasil Ditambahkan',
-      text2: `${currentProduct.name} telah ditambahkan ke keranjang`,
-      position: 'top',
-    });
+  const handleAddToCart = async () => {
+    if (!isCartReady) return;
+    const stock = Math.max(0, Number(currentProduct.stock) || 0);
+    if (stock < 1) {
+      Toast.show({
+        type: 'error',
+        text1: 'Stok Habis',
+        text2: 'Produk ini sedang tidak tersedia',
+        position: 'top',
+      });
+      return;
+    }
 
-    // Navigate to cart after a short delay
-    setTimeout(() => {
+    try {
+      await addItem({
+        productId: Number(currentProduct.id),
+        quantity: Math.min(quantity, stock),
+      });
+
+      Toast.show({
+        type: 'success',
+        text1: 'Berhasil Ditambahkan',
+        text2: `${currentProduct.name} telah ditambahkan ke keranjang`,
+        position: 'top',
+      });
+
       navigation.navigate('Cart');
-    }, 1000);
+    } catch (error: any) {
+      Toast.show({
+        type: 'error',
+        text1: 'Gagal Menambahkan Produk',
+        text2: error?.response?.data?.message || error?.message || 'Silakan coba lagi.',
+        position: 'top',
+      });
+    }
   };
 
   const handleBuyNow = () => {
@@ -484,6 +509,7 @@ export default function ProductDetail({ navigation, route }: ProductDetailProps)
               flexDirection: 'row',
             }}
             onPress={handleAddToCart}
+            disabled={!isCartReady}
           >
             <Icon name="shopping-cart" size={normalize(16)} color={COLOR.PRIMARY} solid />
             <Text

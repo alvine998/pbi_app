@@ -17,6 +17,7 @@ import Toast from 'react-native-toast-message';
 import { COLOR } from '../../utils/Color';
 import { requireKyc } from '../../utils/authGuard';
 import api from '../../services/api';
+import { useDebounce } from '../../hooks/useDebounce';
 
 interface PollOption {
   id: string;
@@ -155,6 +156,7 @@ export default function PollingSurvey({ navigation }: { navigation: any }) {
   const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({});
   const [activeFilter, setActiveFilter] = useState<FilterTab>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const debouncedSearchQuery = useDebounce(searchQuery);
   const [showTips, setShowTips] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -320,7 +322,7 @@ export default function PollingSurvey({ navigation }: { navigation: any }) {
   }, [polls]);
 
   const filteredPolls = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
+    const query = debouncedSearchQuery.trim().toLowerCase();
     return polls.filter((poll) => {
       const expired = isPollExpired(poll.endDate);
       if (activeFilter === 'active' && expired) return false;
@@ -328,7 +330,7 @@ export default function PollingSurvey({ navigation }: { navigation: any }) {
       if (query && !poll.question.toLowerCase().includes(query)) return false;
       return true;
     });
-  }, [polls, activeFilter, searchQuery]);
+  }, [polls, activeFilter, debouncedSearchQuery]);
 
   return (
     <View style={{ flex: 1, backgroundColor: '#F8FAFC', paddingTop: insets.top }}>

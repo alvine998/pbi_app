@@ -27,6 +27,7 @@ import { normalizeNewsImage } from '../../utils/imageUrl';
 import { updateUserData } from '../../services/storage';
 import { getKycStatus } from '../../utils/kyc';
 import { notificationService } from '../../services/notificationService';
+import { useDebounce } from '../../hooks/useDebounce';
 
 interface HomeProps {
   navigation: any;
@@ -36,6 +37,8 @@ export default function Home({ navigation }: HomeProps) {
   const [currentSlide, setCurrentSlide] = React.useState(0);
   const [refreshing, setRefreshing] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState('');
+  const debouncedSearchQuery = useDebounce(searchQuery);
+  const [shouldSubmitSearch, setShouldSubmitSearch] = React.useState(false);
   const [unreadNotificationCount, setUnreadNotificationCount] = React.useState(0);
   const { width } = Dimensions.get('window');
   const slideWidth = width - normalize(40); // Account for container margins
@@ -287,17 +290,23 @@ export default function Home({ navigation }: HomeProps) {
     navigation.navigate('Profile');
   };
 
-  const handleSearch = () => {
-    if (searchQuery.trim()) {
+  const handleSearch = React.useCallback((query: string) => {
+    if (query.trim()) {
       Toast.show({
         type: 'info',
         text1: 'Pencarian',
-        text2: `Mencari: ${searchQuery}`,
+        text2: `Mencari: ${query.trim()}`,
         position: 'top',
       });
       // Add your search logic here
     }
-  };
+  }, []);
+
+  React.useEffect(() => {
+    if (!shouldSubmitSearch || searchQuery.trim() !== debouncedSearchQuery.trim()) return;
+    handleSearch(debouncedSearchQuery);
+    setShouldSubmitSearch(false);
+  }, [shouldSubmitSearch, searchQuery, debouncedSearchQuery, handleSearch]);
 
 
   const fetchUnreadNotifications = React.useCallback(async () => {
@@ -460,12 +469,15 @@ export default function Home({ navigation }: HomeProps) {
               placeholderTextColor={COLOR.GRAY}
               value={searchQuery}
               onChangeText={setSearchQuery}
-              onSubmitEditing={handleSearch}
+              onSubmitEditing={() => setShouldSubmitSearch(true)}
               returnKeyType="search"
             />
             {searchQuery.length > 0 && (
               <TouchableOpacity
-                onPress={() => setSearchQuery('')}
+                onPress={() => {
+                  setSearchQuery('');
+                  setShouldSubmitSearch(false);
+                }}
                 style={{ marginLeft: normalize(10) }}
               >
                 <Icon

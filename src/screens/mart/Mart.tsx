@@ -16,6 +16,7 @@ import normalize from 'react-native-normalize';
 import Icon from 'react-native-vector-icons/FontAwesome5';
 import api from '../../services/api';
 import Toast from 'react-native-toast-message';
+import { useDebounce } from '../../hooks/useDebounce';
 
 interface MartProps {
   navigation: any;
@@ -36,6 +37,7 @@ interface Product {
 
 export default function Mart({ navigation }: MartProps) {
   const [searchQuery, setSearchQuery] = useState('');
+  const debouncedSearchQuery = useDebounce(searchQuery);
   const [selectedCategory, setSelectedCategory] = useState('Semua');
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [sortBy, setSortBy] = useState('Terbaru');
@@ -92,7 +94,7 @@ export default function Mart({ navigation }: MartProps) {
   const categories = ['Semua', ...new Set(products.map(p => p.category))];
 
   const filteredProducts = products.filter(product => {
-    const matchesSearch = product.name.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesSearch = product.name.toLowerCase().includes(debouncedSearchQuery.toLowerCase());
     const matchesCategory = selectedCategory === 'Semua' || product.category === selectedCategory;
     return matchesSearch && matchesCategory;
   });

@@ -1,58 +1,41 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
     View,
     Text,
     TouchableOpacity,
-    ScrollView,
     Image,
-    FlatList, RefreshControl } from 'react-native';
+    FlatList,
+    RefreshControl,
+    ActivityIndicator,
+} from 'react-native';
 import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { COLOR } from '../../utils/Color';
 import normalize from 'react-native-normalize';
 import Icon from 'react-native-vector-icons/FontAwesome5';
 import Toast from 'react-native-toast-message';
+import { useCart } from '../../context/CartContext';
+import type { CartItem } from '../../context/CartContext';
 
 interface CartProps {
     navigation: any;
 }
 
-interface CartItem {
-    id: number;
-    name: string;
-    price: number;
-    image: string;
-    quantity: number;
-    stock: number;
-}
-
 export default function Cart({ navigation }: CartProps) {
-  const { refreshing, onRefresh } = usePullToRefresh();
-    const [cartItems, setCartItems] = useState<CartItem[]>([
-        {
-            id: 1,
-            name: 'Smartphone Samsung Galaxy A54',
-            price: 4500000,
-            image: 'https://via.placeholder.com/100x100/4A90E2/FFFFFF?text=Samsung',
-            quantity: 1,
-            stock: 50,
-        },
-        {
-            id: 2,
-            name: 'Laptop ASUS VivoBook',
-            price: 7500000,
-            image: 'https://via.placeholder.com/100x100/FF6B35/FFFFFF?text=ASUS',
-            quantity: 1,
-            stock: 30,
-        },
-        {
-            id: 3,
-            name: 'Headphone Sony WH-1000XM5',
-            price: 4200000,
-            image: 'https://via.placeholder.com/100x100/2E8B57/FFFFFF?text=Sony',
-            quantity: 2,
-            stock: 100,
-        },
-    ]);
+    const { cartItems, isCartReady, updateQuantity, removeItem, refreshCart } = useCart();
+    const handleCartRefresh = async () => {
+        try {
+            await refreshCart();
+        } catch (error: any) {
+            Toast.show({
+                type: 'error',
+                text1: 'Gagal Memuat Keranjang',
+                text2: error?.response?.data?.message || 'Periksa koneksi lalu coba lagi.',
+                position: 'top',
+            });
+        }
+    };
+    const { refreshing, onRefresh } = usePullToRefresh(handleCartRefresh);
+    const cartQuantity = cartItems.reduce((total, item) => total + item.quantity, 0);
 
     const formatPrice = (price: number) => {
         return new Intl.NumberFormat('id-ID', {
@@ -62,24 +45,34 @@ export default function Cart({ navigation }: CartProps) {
         }).format(price);
     };
 
-    const updateQuantity = (id: number, newQuantity: number) => {
-        setCartItems(prevItems =>
-            prevItems.map(item =>
-                item.id === id
-                    ? { ...item, quantity: Math.min(Math.max(1, newQuantity), item.stock) }
-                    : item
-            )
-        );
+    const handleRemoveItem = (id: number) => {
+        removeItem(id)
+            .then(() => Toast.show({
+                type: 'success',
+                text1: 'Item Dihapus',
+                text2: 'Produk telah dihapus dari keranjang',
+                position: 'top',
+            }))
+            .catch((error: any) => Toast.show({
+                type: 'error',
+                text1: 'Gagal Menghapus Produk',
+                text2: error?.response?.data?.message || 'Silakan coba lagi.',
+                position: 'top',
+            }));
     };
 
-    const removeItem = (id: number) => {
-        setCartItems(prevItems => prevItems.filter(item => item.id !== id));
-        Toast.show({
-            type: 'success',
-            text1: 'Item Dihapus',
-            text2: 'Produk telah dihapus dari keranjang',
+    const handleQuantityChange = (id: number, quantity: number) => {
+        const item = cartItems.find((cartItem) => cartItem.id === id);
+        if (!item) return;
+        const nextQuantity = Math.min(Math.max(1, quantity), Math.max(1, item.stock));
+        if (nextQuantity === item.quantity) return;
+
+        updateQuantity(id, nextQuantity).catch((error: any) => Toast.show({
+            type: 'error',
+            text1: 'Gagal Memperbarui Jumlah',
+            text2: error?.response?.data?.message || 'Silakan coba lagi.',
             position: 'top',
-        });
+        }));
     };
 
     const calculateSubtotal = () => {
@@ -179,7 +172,7 @@ export default function Cart({ navigation }: CartProps) {
                                 borderWidth: 1,
                                 borderColor: COLOR.PRIMARY,
                             }}
-                            onPress={() => updateQuantity(item.id, item.quantity - 1)}
+                            onPress={() => handleQuantityChange(item.id, item.quantity - 1)}
                         >
                             <Icon name="minus" size={normalize(12)} color={COLOR.PRIMARY} solid />
                         </TouchableOpacity>
@@ -206,7 +199,7 @@ export default function Cart({ navigation }: CartProps) {
                                 justifyContent: 'center',
                                 alignItems: 'center',
                             }}
-                            onPress={() => updateQuantity(item.id, item.quantity + 1)}
+                            onPress={() => handleQuantityChange(item.id, item.quantity + 1)}
                         >
                             <Icon name="plus" size={normalize(12)} color={COLOR.SECONDARY} solid />
                         </TouchableOpacity>
@@ -214,7 +207,7 @@ export default function Cart({ navigation }: CartProps) {
 
                     {/* Delete Button */}
                     <TouchableOpacity
-                        onPress={() => removeItem(item.id)}
+                        onPress={() => handleRemoveItem(item.id)}
                         style={{
                             padding: normalize(8),
                         }}
@@ -271,11 +264,50 @@ export default function Cart({ navigation }: CartProps) {
                     Keranjang Belanja
                 </Text>
 
-                <View style={{ width: normalize(40) }} />
+                <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel={`Keranjang, ${cartQuantity} produk`}
+                    onPress={() => navigation.navigate('MainApp', { screen: 'Mart' })}
+                    style={{
+                        width: normalize(40),
+                        height: normalize(40),
+                        borderRadius: normalize(20),
+                        backgroundColor: COLOR.PRIMARY,
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                    }}
+                >
+                    <Icon name="shopping-cart" size={normalize(16)} color={COLOR.SECONDARY} solid />
+                    {cartQuantity > 0 && (
+                        <View style={{
+                            position: 'absolute',
+                            top: normalize(-3),
+                            right: normalize(-3),
+                            minWidth: normalize(16),
+                            height: normalize(16),
+                            paddingHorizontal: normalize(3),
+                            borderRadius: normalize(8),
+                            backgroundColor: COLOR.DANGER,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                        }}>
+                            <Text style={{ color: COLOR.WHITE, fontSize: normalize(9), fontWeight: 'bold' }}>
+                                {cartQuantity > 99 ? '99+' : cartQuantity}
+                            </Text>
+                        </View>
+                    )}
+                </TouchableOpacity>
             </View>
 
             {/* Cart Items List */}
-            {cartItems.length > 0 ? (
+            {!isCartReady ? (
+                <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                    <ActivityIndicator size="large" color={COLOR.PRIMARY} />
+                    <Text style={{ marginTop: normalize(12), color: COLOR.GRAY, fontSize: normalize(14) }}>
+                        Memuat keranjang...
+                    </Text>
+                </View>
+            ) : cartItems.length > 0 ? (
                 <>
                     <FlatList
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR.PRIMARY]} />}
@@ -324,7 +356,7 @@ export default function Cart({ navigation }: CartProps) {
                                     color: COLOR.GRAY,
                                 }}
                             >
-                                Subtotal ({cartItems.length} item)
+                                Subtotal ({cartQuantity} item)
                             </Text>
                             <Text
                                 style={{

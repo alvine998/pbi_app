@@ -1,11 +1,13 @@
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Image, RefreshControl } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { COLOR } from '../../utils/Color';
 import normalize from 'react-native-normalize';
 import Icon from 'react-native-vector-icons/FontAwesome5';
-import { clearAuthData } from '../../services/storage';
+import { updateUserData } from '../../services/storage';
 import { useAuth } from '../../hooks/useAuth';
+import api from '../../services/api';
 import { getAvatarUrl } from '../../utils/imageUrl';
 
 interface AkunProps {
@@ -13,17 +15,53 @@ interface AkunProps {
 }
 
 export default function Akun({ navigation }: AkunProps) {
-  const { refreshing, onRefresh } = usePullToRefresh();
-  const { isAuthenticated, user, logout } = useAuth();
+  const { isAuthenticated, user, logout, refreshAuth } = useAuth();
+  const isFocused = useIsFocused();
+  const [avatarError, setAvatarError] = useState(false);
+
+  const syncUserProfile = useCallback(async () => {
+    if (!isAuthenticated || !user?.id) return;
+    try {
+      const response = await api.get(`/users/${user.id}`);
+      const fetched = response.data?.data || response.data;
+      console.log('Fetched user profile:', fetched);
+      if (fetched) {
+        await updateUserData({
+          name: fetched.name,
+          email: fetched.email,
+          phone: fetched.phone,
+          avatar: fetched.avatar ?? null,
+          kycStatus: fetched.kycStatus,
+          isKycVerified: Boolean(fetched.isKycVerified),
+          kycRejectionReason: fetched.kycRejectionReason || null,
+        });
+        await refreshAuth(true);
+      }
+    } catch {
+      // Keep cached user data on transient network errors
+    }
+  }, [isAuthenticated, user?.id, refreshAuth]);
+
+  const { refreshing, onRefresh } = usePullToRefresh(syncUserProfile);
+
+  useEffect(() => {
+    if (isFocused && isAuthenticated) {
+      syncUserProfile();
+    }
+  }, [isFocused, isAuthenticated, syncUserProfile]);
 
   const displayName = isAuthenticated && user?.name ? user.name : 'Tamu';
   const displayEmail = isAuthenticated && user?.email ? user.email : '-';
-  const displayPhone = isAuthenticated && (user as any)?.phone ? (user as any).phone : '-';
-  const joinDateISO = isAuthenticated && (user as any)?.createdAt ? (user as any).createdAt : undefined;
+  const displayPhone = isAuthenticated && user?.phone ? user.phone : '-';
+  const joinDateISO = isAuthenticated && user?.createdAt ? user.createdAt : undefined;
   const displayJoinDate = joinDateISO
     ? new Date(joinDateISO).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })
     : '-';
   const avatarUri = isAuthenticated ? getAvatarUrl(user?.avatar) : undefined;
+
+  useEffect(() => {
+    setAvatarError(false);
+  }, [avatarUri]);
 
   return (
     <ScrollView
@@ -124,9 +162,10 @@ export default function Akun({ navigation }: AkunProps) {
               marginBottom: normalize(20),
             }}
           >
-            {avatarUri ? (
+            {avatarUri && !avatarError ? (
               <Image
                 source={{ uri: avatarUri }}
+                onError={() => setAvatarError(true)}
                 style={{
                   width: normalize(80),
                   height: normalize(80),

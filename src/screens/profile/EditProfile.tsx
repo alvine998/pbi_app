@@ -38,6 +38,7 @@ export default function EditProfile({ navigation }: EditProfileProps) {
   const [phone, setPhone] = useState<string>(user?.phone ?? '');
   const [currentAvatar, setCurrentAvatar] = useState<string | null | undefined>(user?.avatar);
   const [selectedAvatar, setSelectedAvatar] = useState<Asset | null>(null);
+  const [avatarError, setAvatarError] = useState<boolean>(false);
 
   const [loading, setLoading] = useState<boolean>(false);
   const [saving, setSaving] = useState<boolean>(false);
@@ -197,6 +198,10 @@ export default function EditProfile({ navigation }: EditProfileProps) {
   const avatarPreviewUri = selectedAvatar?.uri || getAvatarUrl(currentAvatar);
   const avatarInitial = (name || user?.name || 'U').trim().charAt(0).toUpperCase();
 
+  useEffect(() => {
+    setAvatarError(false);
+  }, [avatarPreviewUri]);
+
   return (
     <KeyboardAvoidingView
       style={styles.container}
@@ -238,8 +243,12 @@ export default function EditProfile({ navigation }: EditProfileProps) {
             style={styles.avatarWrapper}
             disabled={saving}
           >
-            {avatarPreviewUri ? (
-              <Image source={{ uri: avatarPreviewUri }} style={styles.avatarImage} />
+            {avatarPreviewUri && !avatarError ? (
+              <Image
+                source={{ uri: avatarPreviewUri }}
+                onError={() => setAvatarError(true)}
+                style={styles.avatarImage}
+              />
             ) : (
               <View style={styles.avatarFallback}>
                 <Text style={styles.avatarInitial}>{avatarInitial}</Text>

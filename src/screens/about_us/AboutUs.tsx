@@ -1,9 +1,24 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, ScrollView, Image, RefreshControl } from 'react-native';
+import React, { useState } from 'react';
+import {
+  ActivityIndicator,
+  Image,
+  RefreshControl,
+  ScrollView,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { COLOR } from '../../utils/Color';
 import normalize from 'react-native-normalize';
 import Icon from 'react-native-vector-icons/FontAwesome5';
+import Toast from 'react-native-toast-message';
+import { CONFIG } from '../../config';
+import AppUpdateModal from '../../components/AppUpdateModal';
+import {
+  AppVersionCheckResponse,
+  checkAppVersion,
+} from '../../services/appVersionService';
 
 interface AboutUsProps {
   navigation: any;
@@ -11,6 +26,41 @@ interface AboutUsProps {
 
 export default function AboutUs({ navigation }: AboutUsProps) {
   const { refreshing, onRefresh } = usePullToRefresh();
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [versionInfo, setVersionInfo] =
+    useState<AppVersionCheckResponse | null>(null);
+  const [updateModalVisible, setUpdateModalVisible] = useState(false);
+
+  const handleCheckUpdate = async () => {
+    if (checkingUpdate) {
+      return;
+    }
+    setCheckingUpdate(true);
+    try {
+      const result = await checkAppVersion();
+      if (!result) {
+        Toast.show({
+          type: 'error',
+          text1: 'Gagal Memeriksa Pembaruan',
+          text2: 'Tidak dapat terhubung ke server. Silakan coba lagi.',
+        });
+        return;
+      }
+
+      if (result.updateRequired) {
+        setVersionInfo(result);
+        setUpdateModalVisible(true);
+      } else {
+        Toast.show({
+          type: 'success',
+          text1: 'Aplikasi Sudah Terbaru',
+          text2: `Anda menggunakan versi terbaru (v${CONFIG.APP_VERSION}).`,
+        });
+      }
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
   const companyInfo = {
     name: 'PBI',
     tagline: 'Kreatif untuk Indonesia',
@@ -519,6 +569,83 @@ Dengan demikian, PBI berfungsi sebagai rumah stabilitas pemuda dan pemudi Indone
         </View>
       </View>
 
+      {/* App Version */}
+      <View
+        style={{
+          paddingHorizontal: normalize(20),
+          marginBottom: normalize(10),
+        }}
+      >
+        <View
+          style={{
+            backgroundColor: COLOR.WHITE,
+            borderRadius: normalize(15),
+            padding: normalize(16),
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            elevation: 2,
+            shadowColor: '#000',
+            shadowOffset: {
+              width: 0,
+              height: 1,
+            },
+            shadowOpacity: 0.1,
+            shadowRadius: 2,
+          }}
+        >
+          <View>
+            <Text
+              style={{
+                fontSize: normalize(14),
+                fontWeight: 'bold',
+                color: COLOR.PRIMARY,
+              }}
+            >
+              Versi Aplikasi
+            </Text>
+            <Text
+              style={{
+                fontSize: normalize(13),
+                color: COLOR.DARK_GRAY,
+                marginTop: normalize(2),
+              }}
+            >
+              v{CONFIG.APP_VERSION}
+            </Text>
+          </View>
+
+          <TouchableOpacity
+            onPress={handleCheckUpdate}
+            disabled={checkingUpdate}
+            activeOpacity={0.8}
+            style={{
+              backgroundColor: COLOR.PRIMARY,
+              paddingHorizontal: normalize(14),
+              paddingVertical: normalize(9),
+              borderRadius: normalize(10),
+              flexDirection: 'row',
+              alignItems: 'center',
+              opacity: checkingUpdate ? 0.7 : 1,
+            }}
+          >
+            {checkingUpdate ? (
+              <ActivityIndicator size="small" color={COLOR.WHITE} />
+            ) : (
+              <Text
+                style={{
+                  fontSize: normalize(12),
+                  fontWeight: '600',
+                  color: COLOR.WHITE,
+                }}
+              >
+                Cek Pembaruan
+              </Text>
+            )}
+          </TouchableOpacity>
+        </View>
+      </View>
+
       {/* Footer */}
       <View
         style={{
@@ -535,7 +662,23 @@ Dengan demikian, PBI berfungsi sebagai rumah stabilitas pemuda dan pemudi Indone
         >
           © 2025 PBI - Indonesia. Bersama untuk Asta Cita
         </Text>
+        <Text
+          style={{
+            fontSize: normalize(11),
+            color: COLOR.GRAY,
+            textAlign: 'center',
+            marginTop: normalize(4),
+          }}
+        >
+          Versi {CONFIG.APP_VERSION}
+        </Text>
       </View>
+
+      <AppUpdateModal
+        visible={updateModalVisible}
+        versionInfo={versionInfo}
+        onDismiss={() => setUpdateModalVisible(false)}
+      />
     </ScrollView>
   );
 }

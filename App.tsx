@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Toast from 'react-native-toast-message';
 // import CodePush from '@code-push-next/react-native-code-push';
@@ -6,8 +6,13 @@ import Toast from 'react-native-toast-message';
 import AppNavigator from './src/navigation/AppNavigator';
 import { AuthProvider } from './src/context/AuthContext';
 import { NavigationContainer } from '@react-navigation/native';
-import { StatusBar } from 'react-native';
-import { COLOR } from './src/utils/Color';
+import { AppState, AppStateStatus, StatusBar } from 'react-native';
+import { CartProvider } from './src/context/CartContext';
+import AppUpdateModal from './src/components/AppUpdateModal';
+import {
+  AppVersionCheckResponse,
+  checkAppVersion,
+} from './src/services/appVersionService';
 
 // CodePush configuration temporarily disabled for debugging
 // const getCodePushConfig = () => {
@@ -87,15 +92,71 @@ import { COLOR } from './src/utils/Color';
 
 
 function App() {
+  const [versionInfo, setVersionInfo] =
+    useState<AppVersionCheckResponse | null>(null);
+  const [updateModalVisible, setUpdateModalVisible] = useState(false);
+  const dismissedOptionalVersionRef = useRef<string | null>(null);
+
+  const runVersionCheck = useCallback(async () => {
+    const result = await checkAppVersion();
+    if (!result || !result.updateRequired) {
+      setUpdateModalVisible(false);
+      return;
+    }
+
+    const isForce = result.forceUpdate || result.updateType === 'force';
+    if (
+      !isForce &&
+      result.latestVersion &&
+      dismissedOptionalVersionRef.current === result.latestVersion
+    ) {
+      return;
+    }
+
+    setVersionInfo(result);
+    setUpdateModalVisible(true);
+  }, []);
+
+  useEffect(() => {
+    runVersionCheck();
+
+    const subscription = AppState.addEventListener(
+      'change',
+      (nextState: AppStateStatus) => {
+        if (nextState === 'active') {
+          runVersionCheck();
+        }
+      },
+    );
+
+    return () => {
+      subscription.remove();
+    };
+  }, [runVersionCheck]);
+
+  const handleDismissUpdate = useCallback(() => {
+    if (versionInfo?.latestVersion) {
+      dismissedOptionalVersionRef.current = versionInfo.latestVersion;
+    }
+    setUpdateModalVisible(false);
+  }, [versionInfo]);
+
   return (
     <SafeAreaProvider>
       <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
       <AuthProvider>
-        <NavigationContainer>
-          <AppNavigator />
-          <Toast />
-        </NavigationContainer>
+        <CartProvider>
+          <NavigationContainer>
+            <AppNavigator />
+            <Toast />
+          </NavigationContainer>
+        </CartProvider>
       </AuthProvider>
+      <AppUpdateModal
+        visible={updateModalVisible}
+        versionInfo={versionInfo}
+        onDismiss={handleDismissUpdate}
+      />
     </SafeAreaProvider>
   );
 }

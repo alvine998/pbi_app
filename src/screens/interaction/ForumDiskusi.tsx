@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/FontAwesome5';
 import normalize from 'react-native-normalize';
 import { COLOR } from '../../utils/Color';
+import { useDebounce } from '../../hooks/useDebounce';
 
 const DISCUSSION_TOPICS = [
   {
@@ -39,6 +40,11 @@ export default function ForumDiskusi({ navigation }: { navigation: any }) {
   const { refreshing, onRefresh } = usePullToRefresh();
   const insets = useSafeAreaInsets();
   const [searchQuery, setSearchQuery] = React.useState('');
+  const debouncedSearchQuery = useDebounce(searchQuery);
+  const filteredTopics = DISCUSSION_TOPICS.filter((topic) => {
+    const query = debouncedSearchQuery.trim().toLowerCase();
+    return !query || [topic.title, topic.author, ...topic.tags].some((value) => value.toLowerCase().includes(query));
+  });
 
   const handleCreateDiscussion = () => {
     navigation.navigate('CreateDiscussion');
@@ -158,7 +164,7 @@ export default function ForumDiskusi({ navigation }: { navigation: any }) {
             Diskusi Hangat
           </Text>
 
-          {DISCUSSION_TOPICS.map((topic) => (
+          {filteredTopics.map((topic) => (
             <View
               key={topic.id}
               style={{

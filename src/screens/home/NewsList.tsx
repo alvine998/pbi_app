@@ -16,6 +16,7 @@ import Icon from 'react-native-vector-icons/FontAwesome5';
 import api from '../../services/api';
 import { ActivityIndicator } from 'react-native';
 import { normalizeNewsImage } from '../../utils/imageUrl';
+import { useDebounce } from '../../hooks/useDebounce';
 
 const NEWS_CATEGORIES = ['Semua', 'Update', 'Keamanan', 'Kegiatan', 'Tips'];
 const NEWS_PAGE_SIZE = 5;
@@ -70,6 +71,7 @@ const newsData = [
 export default function NewsList({ navigation }: { navigation: any }) {
     const insets = useSafeAreaInsets();
     const [searchQuery, setSearchQuery] = useState('');
+    const debouncedSearchQuery = useDebounce(searchQuery);
     const [selectedCategory, setSelectedCategory] = useState('Semua');
     const [news, setNews] = useState<any[]>([]);
     const [page, setPage] = useState(1);
@@ -102,7 +104,7 @@ export default function NewsList({ navigation }: { navigation: any }) {
                 page: targetPage,
                 status: 'Published',
             };
-            const trimmedSearch = searchQuery.trim();
+            const trimmedSearch = debouncedSearchQuery.trim();
             if (trimmedSearch) {
                 params.search = trimmedSearch;
             }
@@ -156,16 +158,12 @@ export default function NewsList({ navigation }: { navigation: any }) {
                 isLoadingMoreRef.current = false;
             }
         }
-    }, [searchQuery, selectedCategory]);
+    }, [debouncedSearchQuery, selectedCategory]);
 
     React.useEffect(() => {
-        const timer = setTimeout(() => {
-            setHasMore(true);
-            fetchNews(1, { refresh: false, append: false });
-        }, searchQuery.trim() ? 300 : 0);
-
-        return () => clearTimeout(timer);
-    }, [fetchNews, searchQuery]);
+        setHasMore(true);
+        fetchNews(1, { refresh: false, append: false });
+    }, [fetchNews]);
 
     const handleLoadMore = React.useCallback(() => {
         if (!hasMore || isLoading || isRefreshing || isLoadingMoreRef.current) {
