@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { CONFIG } from '../config';
 import { getAuthToken } from './storage';
+import { notifyAuthExpired } from './authSessionEvents';
 
 // Create axios instance with default configuration
 const api = axios.create({
@@ -56,10 +57,7 @@ api.interceptors.response.use(
         const sentToken = error.config?.headers?.Authorization;
         if (sentToken && sentToken.startsWith('Bearer ')) {
           console.log('Session expired, clearing auth data');
-          const { clearAuthData } = await import('./storage');
-          await clearAuthData();
-          // Ideally trigger a global logout via context, but clearing storage
-          // will cause useAuth to update on next check/mount
+          notifyAuthExpired();
         }
       } else if (status === 403) {
         // Handle forbidden

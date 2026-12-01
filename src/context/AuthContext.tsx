@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback, useMemo } from 'react';
 import { isLoggedIn, getUserData, getAuthToken, saveAuthData, clearAuthData, AuthData, UserData } from '../services/storage';
 import { isKycVerified } from '../utils/kyc';
+import { resetAuthExpiration, subscribeToAuthExpired } from '../services/authSessionEvents';
+import Toast from 'react-native-toast-message';
 
 interface AuthContextType {
     isAuthenticated: boolean;
@@ -63,6 +65,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const login = useCallback(async (authData: AuthData) => {
         try {
             await saveAuthData(authData);
+            resetAuthExpiration();
             setIsAuthenticated(true);
             setToken(authData.token);
             setUser(authData.user);
@@ -87,6 +90,19 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             throw error;
         }
     }, []);
+
+    useEffect(() => subscribeToAuthExpired(() => {
+        void logout().then(() => {
+            Toast.show({
+                type: 'error',
+                text1: 'Sesi berakhir',
+                text2: 'Silakan masuk kembali.',
+                position: 'top',
+            });
+        }).catch(error => {
+            console.error('Error handling expired session:', error);
+        });
+    }), [logout]);
 
     const continueAsGuest = useCallback(() => {
         setIsGuest(true);

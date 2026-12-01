@@ -13,6 +13,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import normalize from 'react-native-normalize';
 import Icon from 'react-native-vector-icons/FontAwesome5';
 import { COLOR } from '../../utils/Color';
+import Toast from 'react-native-toast-message';
+import { chatService, connectChat, ChatMessageDTO } from '../../services/chatService';
 
 interface Message {
     id: string;
@@ -21,43 +23,80 @@ interface Message {
     timestamp: Date;
 }
 
+const toMessage = (m: ChatMessageDTO): Message => ({
+    id: String(m.id),
+    text: m.text,
+    sender: m.senderRole,
+    timestamp: new Date(m.createdAt),
+});
+
 export default function SOSLiveChat({ navigation }: { navigation: any }) {
   const { refreshing, onRefresh } = usePullToRefresh();
     const insets = useSafeAreaInsets();
-    const [messages, setMessages] = useState<Message[]>([
-        {
-            id: '1',
-            text: 'Halo, saya petugas siaga PBI. Ada yang bisa kami bantu dalam keadaan darurat ini?',
-            sender: 'admin',
-            timestamp: new Date(Date.now() - 1000 * 60 * 5),
-        },
-    ]);
+    const [messages, setMessages] = useState<Message[]>([]);
     const [inputText, setInputText] = useState('');
+    const [connected, setConnected] = useState(false);
+    const sessionIdRef = useRef<string | null>(null);
     const scrollViewRef = useRef<ScrollView>(null);
 
-    const sendMessage = () => {
-        if (inputText.trim() === '') return;
+    const addMessage = (m: Message) =>
+        setMessages(prev => (prev.some(p => p.id === m.id) ? prev : [...prev, m]));
 
-        const newMessage: Message = {
-            id: Date.now().toString(),
-            text: inputText,
-            sender: 'user',
-            timestamp: new Date(),
+    useEffect(() => {
+        let dispose: (() => void) | undefined;
+        let cancelled = false;
+        (async () => {
+            try {
+                const sid = await chatService.mySession();
+                if (cancelled) return;
+                sessionIdRef.current = sid;
+                const history = await chatService.messages(sid);
+                if (cancelled) return;
+                setMessages(history.map(toMessage));
+                chatService.markRead(sid).catch(() => {});
+            } catch {
+                Toast.show({ type: 'error', text1: 'Gagal memuat chat' });
+            }
+            if (cancelled) return;
+            dispose = connectChat(
+                e => {
+                    if (e.event === 'message' && e.sessionId === sessionIdRef.current) {
+                        addMessage(toMessage(e.message));
+                        if (e.message.senderRole === 'admin') {
+                            chatService.markRead(e.sessionId).catch(() => {});
+                        }
+                    } else if (e.event === 'deleted') {
+                        setMessages(prev => prev.filter(p => p.id !== String(e.messageId)));
+                    }
+                },
+                open => {
+                    setConnected(open);
+                    // resync anything missed while disconnected
+                    if (open && sessionIdRef.current) {
+                        chatService
+                            .messages(sessionIdRef.current)
+                            .then(h => setMessages(h.map(toMessage)))
+                            .catch(() => {});
+                    }
+                },
+            );
+        })();
+        return () => {
+            cancelled = true;
+            dispose?.();
         };
+    }, []);
 
-        setMessages([...messages, newMessage]);
+    const sendMessage = async () => {
+        const text = inputText.trim();
+        if (!text || !sessionIdRef.current) return;
         setInputText('');
-
-        // Simulate admin response
-        setTimeout(() => {
-            const adminResponse: Message = {
-                id: (Date.now() + 1).toString(),
-                text: 'Terima kasih atas laporannya. Tim kami sedang memproses informasi Anda. Mohon tetap tenang dan ikuti panduan keselamatan.',
-                sender: 'admin',
-                timestamp: new Date(),
-            };
-            setMessages((prev) => [...prev, adminResponse]);
-        }, 2000);
+        try {
+            addMessage(toMessage(await chatService.send(sessionIdRef.current, text)));
+        } catch {
+            setInputText(text);
+            Toast.show({ type: 'error', text1: 'Pesan gagal terkirim' });
+        }
     };
 
     useEffect(() => {
@@ -109,8 +148,8 @@ export default function SOSLiveChat({ navigation }: { navigation: any }) {
                     <View>
                         <Text style={{ fontSize: normalize(16), fontWeight: '700', color: COLOR.WHITE }}>Admin Siaga PBI</Text>
                         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                            <View style={{ width: normalize(8), height: normalize(8), borderRadius: normalize(4), backgroundColor: '#4ADE80', marginRight: normalize(5) }} />
-                            <Text style={{ fontSize: normalize(12), color: 'rgba(255, 255, 255, 0.8)' }}>Online</Text>
+                            <View style={{ width: normalize(8), height: normalize(8), borderRadius: normalize(4), backgroundColor: connected ? '#4ADE80' : '#9CA3AF', marginRight: normalize(5) }} />
+                            <Text style={{ fontSize: normalize(12), color: 'rgba(255, 255, 255, 0.8)' }}>{connected ? 'Terhubung' : 'Menghubungkan...'}</Text>
                         </View>
                     </View>
                 </View>
